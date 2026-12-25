@@ -1,5 +1,8 @@
 /**
  * Optional AI Concierge Desk Assistant + "Smart Parse into Dossier".
+ * Features context-aware quick-reply starter chips per intake mode,
+ * live Missing-Field Coach context, and one-click "Apply Specs to Dossier" affordances.
+ *
  * Probes WORKER_ENDPOINT/api/health with a short timeout; if the Worker is offline,
  * rate-limited, or has AI_PROVIDER=off, all AI UI remains cleanly hidden and the
  * platform operates 100% via the built-in Rule-Based Concierge Engine.
@@ -9,6 +12,102 @@ import { CONCIERGE_CONFIG } from '../config.js';
 import { escapeHtml } from './dossier.js';
 import { getTurnstileToken } from './turnstile.js';
 
+const STARTER_CHIPS_BY_MODE = {
+  landing: [
+    { label: 'Which desk fits my inquiry?', prompt: 'Help me choose the right Rayan Gems desk for my situation.' },
+    { label: 'NYC office hours & visits', prompt: 'Where is your NYC office located, what are your hours, and how do appointments work?' },
+    { label: 'Why lab reports matter', prompt: 'Why do GIA, AGL, GRS, SSEF, or Gübelin reports matter when buying or selling?' },
+    { label: 'Store & 7-day return policy', prompt: 'Where can I browse available jewelry and what is your return policy?' },
+  ],
+  'retail-buy': [
+    { label: 'Natural vs. lab-grown', prompt: 'How should I weigh natural vs. laboratory-grown diamonds for long-term value?' },
+    { label: 'Emerald oil vs. resin', prompt: 'Can you explain traditional cedarwood oil vs. resin fillers in emeralds?' },
+    { label: 'What should I prepare?', prompt: 'What details help Rayan Gems curate the strongest acquisition options?' },
+    { label: "What's missing in my file?", prompt: "What's missing in my current dossier, and how should I proceed?" },
+  ],
+  'retail-sell': [
+    { label: 'Sale vs. consignment vs. auction', prompt: 'How do direct sale, private consignment, and auction placement compare?' },
+    { label: 'How to read hallmarks', prompt: 'How do I read metal purity stamps like 750, 585, Pt950, or 1/20 14K GF?' },
+    { label: 'Daylight photo tips', prompt: 'What photos and paperwork should I gather before submitting my dossier?' },
+    { label: "What's missing in my file?", prompt: "What's missing in my current dossier before I submit?" },
+  ],
+  estate: [
+    { label: 'Estate prep checklist', prompt: 'We have an inherited estate jewelry collection—what should we gather first?' },
+    { label: 'For executors & attorneys', prompt: 'How does Rayan Gems work with estate attorneys and executors on multi-piece estates?' },
+    { label: 'Signed vs. unmarked pieces', prompt: 'How should we sort signed vintage pieces vs. unmarked heirlooms before consultation?' },
+    { label: "What's missing in my file?", prompt: "What's missing in my current estate dossier before submitting?" },
+  ],
+  'trade-buy': [
+    { label: 'RFQ spec checklist', prompt: 'What exact technical specs and exclusions make a 47th St RFQ fastest to fill?' },
+    { label: 'GIA / GRS / SSEF callouts', prompt: 'Remind me how GIA, GRS, AGL, and SSEF/Gübelin differ on Pigeon Blood and Royal Blue.' },
+    { label: '47th St memo & logistics', prompt: 'How should I specify memo terms and NYC 47th St vs. armored logistics?' },
+    { label: "What's missing in my RFQ?", prompt: "What's missing in my current Trade RFQ dossier?" },
+  ],
+  'trade-sell': [
+    { label: 'Confidential matching rules', prompt: 'How does confidential off-market private matching work at Rayan Gems?' },
+    { label: 'Parcel submission tips', prompt: 'What details should I include when offering a diamond/gemstone parcel or estate lot?' },
+    { label: 'Treatment disclosure check', prompt: 'What treatment disclosures (H/F/CE/U) should be clear before offering corundum or emerald?' },
+    { label: "What's missing in my offer?", prompt: "What's missing in my current Trade Offer dossier?" },
+  ],
+  appraisal: [
+    { label: 'Insurance (RRV) vs. Estate (FMV)', prompt: 'When should an appraisal use Retail Replacement Value vs. Fair Market Value?' },
+    { label: 'Appraisal prep checklist', prompt: 'What paperwork and photos should I prepare for an appraisal take-in?' },
+    { label: 'Lab Report OCR tips', prompt: 'How does the opt-in Lab Report Auto-Fill work, and what counts as certificate-stated?' },
+    { label: "What's missing in my take-in?", prompt: "What's missing in my current appraisal take-in dossier?" },
+  ],
+};
+
+function computeMissingFields(state) {
+  if (!state || !state.mode) return [];
+  const missing = [];
+  const item0 = state.items?.[0] || {};
+  const name =
+    state.mode === 'appraisal'
+      ? [state.client?.firstName, state.client?.lastName].filter(Boolean).join(' ').trim()
+      : (state.client?.fullName || '').trim();
+
+  if (state.mode === 'appraisal') {
+    if (!name) missing.push('Client first and last name');
+    if (!state.client?.email?.trim()) missing.push('Email address');
+    if (!state.client?.mobile?.trim()) missing.push('Mobile # (with country code)');
+    if (!state.client?.address?.trim()) missing.push('Full mailing address');
+    if (!state.appraisal?.function) missing.push('Function of Appraisal (e.g., Insurance, Estate planning)');
+    if (!state.appraisal?.purpose) missing.push('Purpose of Appraisal (e.g., Retail Replacement Value, Fair Market Value)');
+    if (!state.appraisal?.desiredValue?.trim()) missing.push('Desired Value / reference figure');
+    if (!state.appraisal?.hasInsurance) missing.push('Insurance Company (Yes/No/Maybe)');
+    if (!item0.itemType) missing.push('Type of Item');
+    if (!item0.condition) missing.push('Condition of Item');
+  } else if (state.mode === 'retail-buy') {
+    if (!item0.category) missing.push('Primary category (Diamond, Colored Stone, Jewelry, Watch)');
+    if (!item0.speciesOrVariety && !item0.shapeOrCut && !item0.itemType) missing.push('Stone/piece preferences (or "Guide me")');
+    if (!state.commercial?.budgetOrTarget) missing.push('Target budget range');
+    if (!name) missing.push('Your name');
+    if (!state.client?.email?.trim()) missing.push('Email address');
+  } else if (state.mode === 'retail-sell' || state.mode === 'estate') {
+    if (!state.commercial?.submissionType) missing.push('Submission scope (Single, Multiple, or Estate)');
+    if (!item0.category && !item0.itemType) missing.push('Item category & type');
+    if (!item0.laboratory) missing.push('Lab certificate status (or None)');
+    if (!state.commercial?.sellingGoal) missing.push('Selling goal / strategy');
+    if (!name) missing.push('Your name');
+    if (!state.client?.email?.trim()) missing.push('Email address');
+  } else if (state.mode === 'trade-buy') {
+    if (!state.commercial?.requestType && !state.commercial?.rapidPasteText?.trim()) missing.push('Request type (RFQ / Memo / Wanted List)');
+    if (!item0.category && !item0.caratOrDimensions && !state.commercial?.rapidPasteText?.trim()) missing.push('Technical specs (stone, ct/mm, grades, lab)');
+    if (!state.commercial?.budgetOrTarget) missing.push('Target price / Rap % ceiling');
+    if (!state.client?.company?.trim()) missing.push('Company name');
+    if (!name) missing.push('Dealer contact name');
+    if (!state.client?.email?.trim()) missing.push('Business email');
+  } else if (state.mode === 'trade-sell') {
+    if (!state.commercial?.offerType && !state.commercial?.rapidPasteText?.trim()) missing.push('Offer type');
+    if (!item0.category && !item0.pieceCountOrGrossWeight && !state.commercial?.rapidPasteText?.trim()) missing.push('Merchandise specs (weight/count, lab, disclosure)');
+    if (!state.commercial?.askingTerms) missing.push('Asking price / terms');
+    if (!state.client?.company?.trim()) missing.push('Company name');
+    if (!name) missing.push('Dealer contact name');
+    if (!state.client?.email?.trim()) missing.push('Business email');
+  }
+  return missing;
+}
+
 export function createAiDesk({
   openBtn,
   smartParseBtn,
@@ -16,6 +115,7 @@ export function createAiDesk({
   backdropEl,
   closeBtn,
   messagesEl,
+  chipsEl,
   inputEl,
   sendBtn,
   parseActionBtn,
@@ -30,18 +130,67 @@ export function createAiDesk({
     {
       role: 'assistant',
       content:
-        'Welcome to the Rayan Gems Concierge Desk. Ask any gemological question (certificates, treatments, appraisal types, hallmarks) or describe your piece in plain English and click "Pre-Fill Current Dossier" to organize your file.',
+        'Welcome to the Rayan Gems Concierge Desk. Tell me what you have in mind—or pick a quick topic below. I can help you choose the right desk, clarify lab reports or hallmarks, check what is missing in your file, or organize a plain-English description into your Dossier.',
     },
   ];
 
-  function renderMessages() {
-    messagesEl.innerHTML = history
+  function renderStarterChips() {
+    if (!chipsEl) return;
+    const state = getState();
+    const modeKey = state?.mode && STARTER_CHIPS_BY_MODE[state.mode] ? state.mode : 'landing';
+    const chips = STARTER_CHIPS_BY_MODE[modeKey];
+    chipsEl.innerHTML = chips
       .map(
-        (m) => `
-          <div class="ai-msg ${m.role === 'user' ? 'user' : 'assistant'}">${escapeHtml(m.content)}</div>
+        (c, i) => `
+          <button type="button" class="ai-chip" data-chip-idx="${i}" ${busy ? 'disabled' : ''}>
+            ${escapeHtml(c.label)}
+          </button>
         `
       )
       .join('');
+
+    chipsEl.querySelectorAll('[data-chip-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = chips[Number(btn.dataset.chipIdx)];
+        if (!picked || busy) return;
+        inputEl.value = picked.prompt;
+        sendRequest('chat');
+      });
+    });
+  }
+
+  function renderMessages() {
+    const state = getState();
+    const canApply = Boolean(state?.mode && !state?.submitted && CONCIERGE_CONFIG.FEATURES.enableSmartParse);
+
+    messagesEl.innerHTML = history
+      .map((m, idx) => {
+        const applyBtnHtml =
+          m.role === 'assistant' && m.suggestParseSource && canApply && !m.applied
+            ? `<div class="ai-msg-actions">
+                <button type="button" class="btn btn-outline-gold btn-sm" data-apply-msg="${idx}" ${busy ? 'disabled' : ''}>
+                  ✦ Apply Specs to Dossier
+                </button>
+              </div>`
+            : '';
+        return `
+          <div class="ai-msg ${m.role === 'user' ? 'user' : 'assistant'}">
+            <div>${escapeHtml(m.content)}</div>
+            ${applyBtnHtml}
+          </div>
+        `;
+      })
+      .join('');
+
+    messagesEl.querySelectorAll('[data-apply-msg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const msg = history[Number(btn.dataset.applyMsg)];
+        if (!msg?.suggestParseSource || busy) return;
+        msg.applied = true;
+        sendRequest('parse', msg.suggestParseSource);
+      });
+    });
+
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
@@ -51,11 +200,13 @@ export function createAiDesk({
     const inWorkspace = Boolean(state && state.mode && !state.submitted);
     smartParseBtn.hidden = !(available && CONCIERGE_CONFIG.FEATURES.enableSmartParse && inWorkspace);
     parseActionBtn.hidden = !(available && CONCIERGE_CONFIG.FEATURES.enableSmartParse && inWorkspace);
+    if (!drawerEl.hidden) renderStarterChips();
   }
 
   function open({ focusForParse = false } = {}) {
     if (!available) return;
     updateVisibility();
+    renderStarterChips();
     renderMessages();
     drawerEl.hidden = false;
     backdropEl.hidden = false;
@@ -79,7 +230,7 @@ export function createAiDesk({
     if (!endpoint || endpoint.includes('{{')) return;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3200);
+    const timer = setTimeout(() => controller.abort(), 3500);
     try {
       const res = await fetch(`${endpoint}/api/health`, {
         method: 'GET',
@@ -100,7 +251,6 @@ export function createAiDesk({
         }
       }
     } catch {
-      // Silent graceful degradation: Worker not deployed yet or offline
       available = false;
       updateVisibility();
       if (onHealthUpdate) onHealthUpdate({ aiEnabled: false, ocrEnabled: false, provider: 'off' });
@@ -109,8 +259,8 @@ export function createAiDesk({
     }
   }
 
-  async function sendRequest(action = 'chat') {
-    const text = inputEl.value.trim();
+  async function sendRequest(action = 'chat', overrideText = null) {
+    const text = String(overrideText !== null ? overrideText : inputEl.value).trim();
     if (!text || busy) return;
     const state = getState();
     const endpoint = (CONCIERGE_CONFIG.WORKER_ENDPOINT || '').replace(/\/+$/, '');
@@ -118,17 +268,20 @@ export function createAiDesk({
     busy = true;
     sendBtn.disabled = true;
     parseActionBtn.disabled = true;
-    inputEl.value = '';
+    if (overrideText === null) inputEl.value = '';
 
-    history.push({ role: 'user', content: action === 'parse' ? `[Pre-Fill Dossier] ${text}` : text });
+    history.push({ role: 'user', content: action === 'parse' ? `[Apply to Dossier] ${text}` : text });
     history.push({
       role: 'assistant',
-      content: action === 'parse' ? 'Organizing details into your Case Dossier…' : 'Reviewing with the Concierge Desk…',
+      content: action === 'parse' ? 'Organizing those specifications into your Case Dossier…' : 'Reviewing with the Concierge Desk…',
     });
+    renderStarterChips();
     renderMessages();
 
     try {
       const turnstileToken = await getTurnstileToken(action === 'parse' ? 'parse' : 'chat');
+      const missingFields = computeMissingFields(state);
+
       const res = await fetch(`${endpoint}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -136,14 +289,17 @@ export function createAiDesk({
           action,
           mode: state?.mode || 'landing',
           message: text,
-          history: history.slice(-7, -2),
+          history: history.slice(-7, -2).map((h) => ({ role: h.role, content: h.content })),
           cf_turnstile_token: turnstileToken || undefined,
           dossierSummary: state?.mode
             ? {
                 caseId: state.caseId,
                 mode: state.mode,
+                intakeEntry: state.intakeEntry,
+                pieceCount: state.items?.length || 1,
                 activeItem: state.items[state.activeItemIndex] || {},
                 appraisal: state.mode === 'appraisal' ? state.appraisal : undefined,
+                missingFields: missingFields.slice(0, 6),
               }
             : null,
         }),
@@ -154,20 +310,25 @@ export function createAiDesk({
         throw new Error(data.error || 'Concierge AI is temporarily unavailable.');
       }
 
-      history.pop(); // remove placeholder
+      history.pop();
       if (action === 'parse' && data.parsed && typeof data.parsed === 'object') {
         const appliedCount = onApplyParsed(data.parsed);
         history.push({
           role: 'assistant',
           content:
             data.reply ||
-            `I have pre-filled ${appliedCount} field(s) in your active Dossier for your review. Please verify every detail—only Rayan Gems Inc. performs final identification and evaluation.`,
+            `I have pre-filled ${appliedCount} AI-assisted field(s) in your active Dossier for your review. Please verify every detail—final evaluation is performed solely by Rayan Gems Inc.`,
         });
-        onNotify(`Pre-filled ${appliedCount} dossier field(s) for review.`);
+        onNotify(
+          appliedCount > 0
+            ? `Applied ${appliedCount} AI-assisted field(s) to your Dossier for review.`
+            : 'No structured fields detected to pre-fill—add specs directly in your Dossier.'
+        );
       } else {
         history.push({
           role: 'assistant',
           content: data.reply || 'Please continue completing your Digital Case Dossier for specialist review.',
+          suggestParseSource: data.suggestApplyToDossier ? text : '',
         });
       }
       renderMessages();
@@ -176,7 +337,7 @@ export function createAiDesk({
       history.push({
         role: 'assistant',
         content:
-          'The live AI assistant is currently resting or rate-limited. All guided intake flows, gemological insights, and dossier submissions remain 100% active.',
+          'The live AI assistant is momentarily unavailable. All guided intake flows, gemological insights, and dossier submissions remain 100% active.',
       });
       renderMessages();
       if (err?.message) onNotify('AI Desk unavailable — continuing with built-in concierge guidance.');
@@ -184,6 +345,8 @@ export function createAiDesk({
       busy = false;
       sendBtn.disabled = false;
       parseActionBtn.disabled = false;
+      renderStarterChips();
+      renderMessages();
     }
   }
 

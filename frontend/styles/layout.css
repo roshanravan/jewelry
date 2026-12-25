@@ -1549,6 +1549,46 @@ a:hover {
   color: var(--ink-secondary);
 }
 
+.ai-chips-bar {
+  padding: 0.65rem 1.15rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-dossier);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ai-chip {
+  border: 1px solid var(--accent-hairline);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 0.73rem;
+  font-weight: 500;
+  padding: 0.3rem 0.66rem;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: all var(--dur-fast) var(--ease-luxury);
+}
+
+.ai-chip:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.ai-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-msg-actions {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  gap: 0.45rem;
+}
+
 .ai-messages {
   flex: 1;
   overflow-y: auto;

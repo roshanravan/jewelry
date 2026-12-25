@@ -657,6 +657,94 @@ async function handleOcrLabMultipart(request, env, origin, clientIp) {
   return runLabOcrFlow({ bytes, env, origin, provider });
 }
 
+/* ---------- Strict Smart-Parse Allowlist & Spec Detection ---------- */
+
+const PARSE_ITEM_ALLOWLIST = [
+  'category',
+  'itemType',
+  'speciesOrVariety',
+  'shapeOrCut',
+  'caratOrDimensions',
+  'color',
+  'clarity',
+  'fancyIntensity',
+  'fancyHue',
+  'originPreferenceOrClaim',
+  'treatmentStatus',
+  'metal',
+  'hallmarks',
+  'signedHouse',
+  'eraOrPeriod',
+  'condition',
+  'laboratory',
+  'reportNumber',
+  'notes',
+];
+
+const PARSE_COMMERCIAL_ALLOWLIST = [
+  'budgetOrTarget',
+  'askingTerms',
+  'timelineOrUrgency',
+  'occasionOrGoal',
+  'sellingGoal',
+  'submissionType',
+  'requestType',
+  'offerType',
+];
+
+const PARSE_APPRAISAL_ALLOWLIST = ['function', 'purpose', 'desiredValue', 'hasInsurance'];
+
+function sanitizeParsedDossier(rawParsed) {
+  const safe = { item: {}, commercial: {}, appraisal: {} };
+  if (!rawParsed || typeof rawParsed !== 'object') return safe;
+
+  const copyAllowed = (src, allowlist, dst) => {
+    if (!src || typeof src !== 'object') return;
+    for (const key of allowlist) {
+      const val = src[key];
+      if (typeof val === 'string' && val.trim()) {
+        dst[key] = val.trim().slice(0, 260);
+      }
+    }
+  };
+
+  copyAllowed(rawParsed.item, PARSE_ITEM_ALLOWLIST, safe.item);
+  copyAllowed(rawParsed.commercial, PARSE_COMMERCIAL_ALLOWLIST, safe.commercial);
+  copyAllowed(rawParsed.appraisal, PARSE_APPRAISAL_ALLOWLIST, safe.appraisal);
+
+  // Normalize laboratory code strictly to supported enum
+  if (safe.item.laboratory) {
+    const norm = safe.item.laboratory.toUpperCase().replace('Ü', 'U').trim();
+    const validLabs = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'HRD', 'IGI', 'OTHER', 'NONE']);
+    safe.item.laboratory = validLabs.has(norm) ? norm : '';
+  }
+
+  return safe;
+}
+
+/**
+ * Lightweight deterministic check for whether a client's chat turn contains
+ * structured jewelry/gem specs that can be offered for one-click "Apply to Dossier".
+ */
+function messageContainsStructuredSpecs(message, mode) {
+  if (!mode || mode === 'landing') return false;
+  const text = String(message || '');
+  if (text.length < 18) return false;
+  const signals = [
+    /\b\d+(?:\.\d+)?\s*(?:ct|carat|carats|mm|grams?|g)\b/i,
+    /\b(?:gia|agl|grs|ssef|g[uü]belin|hrd|igi)\b/i,
+    /\b(?:platinum|pt950|pt900|18k|14k|22k|750|585|cartier|tiffany|van\s+cleef|bulgari|harry\s+winston|david\s+webb|art\s+deco|victorian|edwardian)\b/i,
+    /\b(?:vvs1|vvs2|vs1|vs2|si1|if|fl|oval|cushion|emerald\s+cut|round\s+brilliant|old\s+european|old\s+mine|radiant|asscher|pear|marquise)\b/i,
+    /\b(?:colombian|burmese|kashmir|ceylon|para[ií]ba|padparadscha|unheated|no\s+heat|minor\s+oil|pigeon'?s?\s+blood|royal\s+blue)\b/i,
+    /\b(?:insurance\s+appraisal|estate\s+appraisal|divorce|probate|inherited|grandmother'?s?|rap\s?%|memo)\b/i,
+  ];
+  let hits = 0;
+  for (const rx of signals) {
+    if (rx.test(text)) hits++;
+  }
+  return hits >= 2;
+}
+
 /* ---------- Chat & Smart Parse Handler (/api/chat) ---------- */
 
 async function handleChat(request, env, origin, clientIp) {
@@ -759,14 +847,16 @@ async function handleChat(request, env, origin, clientIp) {
     if (action === 'parse') {
       const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
       const obj = JSON.parse(cleaned);
+      const safeParsed = sanitizeParsedDossier(obj.parsed);
       return jsonResponse(
         {
           ok: true,
           provider: usedProvider,
+          provenance: 'ai_assisted',
           reply:
             obj.reply ||
-            'I organized those details into your Case Dossier. Please review every field carefully before submitting.',
-          parsed: obj.parsed || {},
+            'I organized those details into your Case Dossier. Please review every field carefully—all AI-assisted entries are preliminary until reviewed by Rayan Gems Inc.',
+          parsed: safeParsed,
         },
         200,
         origin,
@@ -774,7 +864,13 @@ async function handleChat(request, env, origin, clientIp) {
       );
     }
 
-    return jsonResponse({ ok: true, provider: usedProvider, reply: raw }, 200, origin, env);
+    const suggestApplyToDossier = messageContainsStructuredSpecs(message, mode);
+    return jsonResponse(
+      { ok: true, provider: usedProvider, reply: raw, suggestApplyToDossier },
+      200,
+      origin,
+      env
+    );
   } catch (err) {
     const code = /^(GEMINI|OPENAI)_[A-Z0-9_]+$/.test(err?.message || '') ? err.message : 'UPSTREAM_ERROR';
     return jsonResponse(

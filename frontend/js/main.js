@@ -793,6 +793,7 @@ async function init() {
     backdropEl: document.getElementById('aiBackdrop'),
     closeBtn: document.getElementById('btnCloseAiDrawer'),
     messagesEl: document.getElementById('aiMessages'),
+    chipsEl: document.getElementById('aiStarterChips'),
     inputEl: document.getElementById('aiInput'),
     sendBtn: document.getElementById('btnAiSend'),
     parseActionBtn: document.getElementById('btnAiParseAction'),
