@@ -32,8 +32,26 @@ export function setTurnstileRequired(required) {
 export function isTurnstileErrorResponse(status, json) {
   if (status !== 403) return false;
   const code = String(json?.code || '');
-  if (code.startsWith('TURNSTILE_')) return true;
-  return /anti-bot|turnstile/i.test(String(json?.error || ''));
+  if (code.startsWith('TURNSTILE_') || code === 'CHAT_SESSION_EXPIRED') return true;
+  return /anti-bot|turnstile|session/i.test(String(json?.error || ''));
+}
+
+/**
+ * Cleanly collapses the docked slot and tears down any idle Turnstile iframe
+ * (e.g., once a short-lived multi-turn chat session pass is active).
+ */
+export function hideAndResetTurnstileWidget() {
+  setSlotVisible(false);
+  if (widgetId !== null && window.turnstile && typeof window.turnstile.remove === 'function') {
+    try {
+      window.turnstile.remove(widgetId);
+    } catch {
+      // Ignore
+    }
+    widgetId = null;
+  }
+  const mount = document.getElementById('turnstileMount');
+  if (mount) mount.innerHTML = '';
 }
 
 function getSlotEl() {

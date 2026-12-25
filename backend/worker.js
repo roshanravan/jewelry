@@ -27,6 +27,8 @@ const RATE_WINDOW_MS = 10 * 60 * 1000;    // 10-minute sliding window
 const RATE_LIMIT_CHAT = 30;               // 30 AI turns per IP / 10 min
 const RATE_LIMIT_OCR = 12;                // 12 OCR scans per IP / 10 min
 const RATE_LIMIT_SUBMIT = 8;              // 8 dossier submissions per IP / 10 min
+const CHAT_SESSION_TTL_SEC = 20 * 60;     // 20-minute HMAC chat session pass TTL
+const CHAT_SESSION_MAX_TURNS = 25;        // Strict per-session turn cap
 
 const OCR_PROVENANCE_DISCLAIMER =
   'Extracted from uploaded report — client-verified, pending physical lab verification by Rayan Gems Inc.';
@@ -145,6 +147,169 @@ async function verifyTurnstile(token, clientIp, env) {
       error: 'Unable to complete anti-bot verification right now.',
     };
   }
+}
+
+/* ---------- Short-Lived HMAC-SHA256 Origin + IP-Bound Chat Session Pass ---------- */
+
+const sessionTurnCounts = new Map();
+
+function toBase64Url(bytes) {
+  return uint8ToBase64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function fromBase64Url(str) {
+  const padded = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (padded.length % 4)) % 4;
+  return base64ToUint8(`${padded}${'='.repeat(padLen)}`);
+}
+
+function getChatSigningSecret(env) {
+  const base = String(env.CHAT_SESSION_SECRET || env.TURNSTILE_SECRET_KEY || '').trim();
+  return base ? `rg-chat-session-v1:${base}` : '';
+}
+
+async function importHmacKey(secret) {
+  return crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+}
+
+async function computeIpHash(clientIp, secret) {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${secret}|ip|${clientIp || '0.0.0.0'}`)
+  );
+  return Array.from(new Uint8Array(digest).subarray(0, 8))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function issueChatSessionPass(origin, clientIp, env) {
+  const secret = getChatSigningSecret(env);
+  if (!secret) return null;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expSec = nowSec + CHAT_SESSION_TTL_SEC;
+  const nonceBytes = new Uint8Array(9);
+  crypto.getRandomValues(nonceBytes);
+
+  const payload = {
+    v: 1,
+    o: String(origin || '').replace(/\/+$/, ''),
+    ih: await computeIpHash(clientIp, secret),
+    jti: toBase64Url(nonceBytes),
+    iat: nowSec,
+    exp: expSec,
+  };
+
+  const payloadB64 = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await importHmacKey(secret);
+  const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64));
+  const sigB64 = toBase64Url(new Uint8Array(sigBuf));
+
+  return {
+    token: `${payloadB64}.${sigB64}`,
+    expiresAt: expSec * 1000,
+    ttlSeconds: CHAT_SESSION_TTL_SEC,
+  };
+}
+
+async function verifyChatSessionPass(token, origin, clientIp, env) {
+  const secret = getChatSigningSecret(env);
+  if (!secret || !token || typeof token !== 'string') {
+    return { ok: false, reason: 'missing' };
+  }
+  const parts = token.trim().split('.');
+  if (parts.length !== 2) return { ok: false, reason: 'malformed' };
+
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64 || payloadB64.length > 1024 || sigB64.length > 128) {
+    return { ok: false, reason: 'malformed' };
+  }
+
+  try {
+    const key = await importHmacKey(secret);
+    const sigBytes = fromBase64Url(sigB64);
+    const validSig = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      sigBytes,
+      new TextEncoder().encode(payloadB64)
+    );
+    if (!validSig) return { ok: false, reason: 'bad_signature' };
+
+    const payload = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload?.v !== 1 || !payload?.exp || nowSec >= payload.exp) {
+      return { ok: false, reason: 'expired' };
+    }
+    const cleanOrigin = String(origin || '').replace(/\/+$/, '');
+    if (payload.o !== cleanOrigin) {
+      return { ok: false, reason: 'origin_mismatch' };
+    }
+    const expectedIpHash = await computeIpHash(clientIp, secret);
+    if (payload.ih !== expectedIpHash) {
+      return { ok: false, reason: 'ip_mismatch' };
+    }
+
+    // Enforce per-session turn cap (soft isolate map, zero KV cost)
+    const jti = String(payload.jti || sigB64.slice(0, 16));
+    const rec = sessionTurnCounts.get(jti) || { count: 0, exp: payload.exp };
+    if (rec.count >= CHAT_SESSION_MAX_TURNS) {
+      return { ok: false, reason: 'turn_limit' };
+    }
+    rec.count += 1;
+    sessionTurnCounts.set(jti, rec);
+    if (sessionTurnCounts.size > 2000) {
+      for (const [k, v] of sessionTurnCounts) {
+        if (nowSec >= v.exp) sessionTurnCounts.delete(k);
+      }
+    }
+
+    return { ok: true, expiresAt: payload.exp * 1000, turnsUsed: rec.count };
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
+}
+
+async function handleSessionIssue(request, env, origin, clientIp) {
+  if (!isOriginAllowed(origin, env)) {
+    return jsonResponse({ ok: false, error: 'Origin not permitted.' }, 403, origin, env);
+  }
+  if (!checkRateLimit(clientIp, 'session', RATE_LIMIT_CHAT)) {
+    return jsonResponse({ ok: false, error: 'Rate limit reached.' }, 429, origin, env);
+  }
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'Invalid JSON payload.' }, 400, origin, env);
+  }
+  const tsCheck = await verifyTurnstile(body?.cf_turnstile_token, clientIp, env);
+  if (!tsCheck.ok) {
+    return jsonResponse(
+      { ok: false, code: tsCheck.code, turnstileErrors: tsCheck.turnstileErrors, error: tsCheck.error },
+      403,
+      origin,
+      env
+    );
+  }
+  const issued = await issueChatSessionPass(origin, clientIp, env);
+  return jsonResponse(
+    {
+      ok: true,
+      chatSessionToken: issued?.token || null,
+      chatSessionExpiresAt: issued?.expiresAt || null,
+      ttlSeconds: issued?.ttlSeconds || 0,
+    },
+    200,
+    origin,
+    env
+  );
 }
 
 /* ---------- Magic-Byte File Validation & Safe Base64 Encoding ---------- */
@@ -807,18 +972,17 @@ async function handleChat(request, env, origin, clientIp) {
     return jsonResponse({ ok: false, error: 'Invalid JSON payload.' }, 400, origin, env);
   }
 
-  const tsCheck = await verifyTurnstile(body?.cf_turnstile_token, clientIp, env);
-  if (!tsCheck.ok) {
-    return jsonResponse(
-      { ok: false, code: tsCheck.code, turnstileErrors: tsCheck.turnstileErrors, error: tsCheck.error },
-      403,
-      origin,
-      env
-    );
-  }
-
-  // Optional JSON-mode action: "ocr_lab" alias
+  // Optional JSON-mode action: "ocr_lab" ALWAYS enforces strict single-use Turnstile (never uses chat session pass)
   if (body?.action === 'ocr_lab') {
+    const tsCheck = await verifyTurnstile(body?.cf_turnstile_token, clientIp, env);
+    if (!tsCheck.ok) {
+      return jsonResponse(
+        { ok: false, code: tsCheck.code, turnstileErrors: tsCheck.turnstileErrors, error: tsCheck.error },
+        403,
+        origin,
+        env
+      );
+    }
     if (!checkRateLimit(clientIp, 'ocr', RATE_LIMIT_OCR)) {
       return jsonResponse({ ok: false, error: 'OCR rate limit reached.' }, 429, origin, env);
     }
@@ -833,6 +997,32 @@ async function handleChat(request, env, origin, clientIp) {
       return jsonResponse({ ok: false, error: 'Invalid base64 data.' }, 400, origin, env);
     }
     return runLabOcrFlow({ bytes, env, origin, provider });
+  }
+
+  // For chat / parse: accept a valid short-lived HMAC chat_session_token to avoid repeated Turnstile prompts
+  let issuedSession = null;
+  const hasTurnstileSecret = Boolean(String(env.TURNSTILE_SECRET_KEY || '').trim());
+  if (hasTurnstileSecret) {
+    const sessionCheck = await verifyChatSessionPass(body?.chat_session_token, origin, clientIp, env);
+    if (!sessionCheck.ok) {
+      const tsCheck = await verifyTurnstile(body?.cf_turnstile_token, clientIp, env);
+      if (!tsCheck.ok) {
+        const hadStaleSession = Boolean(body?.chat_session_token) && sessionCheck.reason !== 'missing';
+        return jsonResponse(
+          {
+            ok: false,
+            code: hadStaleSession ? 'CHAT_SESSION_EXPIRED' : tsCheck.code,
+            turnstileErrors: tsCheck.turnstileErrors,
+            error: tsCheck.error,
+          },
+          403,
+          origin,
+          env
+        );
+      }
+      // Fresh Turnstile verification succeeded -> issue a 20-minute origin+IP-bound chat session pass
+      issuedSession = await issueChatSessionPass(origin, clientIp, env);
+    }
   }
 
   if (!checkRateLimit(clientIp, 'chat', RATE_LIMIT_CHAT)) {
@@ -902,6 +1092,9 @@ async function handleChat(request, env, origin, clientIp) {
           ok: true,
           provider: usedProvider,
           provenance: 'ai_assisted',
+          ...(issuedSession
+            ? { chatSessionToken: issuedSession.token, chatSessionExpiresAt: issuedSession.expiresAt }
+            : {}),
           reply:
             obj.reply ||
             'I organized those details into your Case Dossier. Please review every field carefully—all AI-assisted entries are preliminary until reviewed by Rayan Gems Inc.',
@@ -915,7 +1108,15 @@ async function handleChat(request, env, origin, clientIp) {
 
     const suggestApplyToDossier = messageContainsStructuredSpecs(message, mode);
     return jsonResponse(
-      { ok: true, provider: usedProvider, reply: raw, suggestApplyToDossier },
+      {
+        ok: true,
+        provider: usedProvider,
+        reply: raw,
+        suggestApplyToDossier,
+        ...(issuedSession
+          ? { chatSessionToken: issuedSession.token, chatSessionExpiresAt: issuedSession.expiresAt }
+          : {}),
+      },
       200,
       origin,
       env
@@ -1257,6 +1458,10 @@ export default {
         origin,
         env
       );
+    }
+
+    if (url.pathname === '/api/session' && request.method === 'POST') {
+      return handleSessionIssue(request, env, origin, clientIp);
     }
 
     if (url.pathname === '/api/chat' && request.method === 'POST') {

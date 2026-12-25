@@ -15,6 +15,7 @@ import {
   warmTurnstileToken,
   dockTurnstileSlot,
   setTurnstileRequired,
+  hideAndResetTurnstileWidget,
   isTurnstileErrorResponse,
 } from './turnstile.js';
 
@@ -132,6 +133,19 @@ export function createAiDesk({
 }) {
   let available = false;
   let busy = false;
+  // Short-lived, HMAC-signed, origin+IP-bound chat session pass (kept in memory only)
+  let chatSessionToken = '';
+  let chatSessionExpiresAt = 0;
+
+  function hasValidChatSession() {
+    // Refresh proactively 30s before TTL expiry
+    return Boolean(chatSessionToken && Date.now() < chatSessionExpiresAt - 30_000);
+  }
+
+  function clearChatSession() {
+    chatSessionToken = '';
+    chatSessionExpiresAt = 0;
+  }
   let history = [
     {
       role: 'assistant',
@@ -217,7 +231,12 @@ export function createAiDesk({
     dockTurnstileSlot('drawer');
     drawerEl.hidden = false;
     backdropEl.hidden = false;
-    warmTurnstileToken('chat');
+    // Only pre-warm Turnstile when no active multi-turn chat session pass exists
+    if (!hasValidChatSession()) {
+      warmTurnstileToken('chat');
+    } else {
+      hideAndResetTurnstileWidget();
+    }
     if (focusForParse) {
       inputEl.placeholder =
         'Example: "Inherited 1930s platinum ring, ~2.2ct emerald-cut green stone, GIA #2141438171, seeking estate appraisal"…';
@@ -291,8 +310,17 @@ export function createAiDesk({
       const missingFields = computeMissingFields(state);
       const tokenAction = action === 'parse' ? 'parse' : 'chat';
 
-      const postWithToken = async (forceRefresh = false) => {
-        const turnstileToken = await getTurnstileToken(tokenAction, { forceRefresh });
+      const postWithAuth = async (forceTurnstileRefresh = false) => {
+        let sessionToUse = '';
+        let turnstileToken = '';
+
+        if (!forceTurnstileRefresh && hasValidChatSession()) {
+          sessionToUse = chatSessionToken;
+        } else {
+          clearChatSession();
+          turnstileToken = await getTurnstileToken(tokenAction, { forceRefresh: forceTurnstileRefresh });
+        }
+
         const res = await fetch(`${endpoint}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -301,6 +329,7 @@ export function createAiDesk({
             mode: state?.mode || 'landing',
             message: text,
             history: history.slice(-7, -2).map((h) => ({ role: h.role, content: h.content })),
+            chat_session_token: sessionToUse || undefined,
             cf_turnstile_token: turnstileToken || undefined,
             dossierSummary: state?.mode
               ? {
@@ -319,16 +348,17 @@ export function createAiDesk({
         return { res, json };
       };
 
-      let { res, json: data } = await postWithToken(false);
+      let { res, json: data } = await postWithAuth(false);
 
-      // Retry once with a freshly minted Turnstile token on 403 token expiry/failure
+      // Retry once with a freshly minted Turnstile token on 403 session expiry or Turnstile failure
       if (!res.ok && isTurnstileErrorResponse(res.status, data)) {
-        console.warn('[Concierge AI] Turnstile 403 — refreshing token and retrying once', {
+        console.warn('[Concierge AI] Session/Turnstile 403 — refreshing Turnstile token and retrying once', {
           status: res.status,
           code: data.code || 'TURNSTILE_403',
           turnstileErrors: data.turnstileErrors || [],
         });
-        ({ res, json: data } = await postWithToken(true));
+        clearChatSession();
+        ({ res, json: data } = await postWithAuth(true));
       }
 
       if (!res.ok || !data.ok) {
@@ -338,6 +368,13 @@ export function createAiDesk({
         err.turnstileErrors = data.turnstileErrors || [];
         err.isTurnstile = isTurnstileErrorResponse(res.status, data);
         throw err;
+      }
+
+      // Store newly issued HMAC chat session pass and collapse Turnstile so follow-up turns stay seamless
+      if (data.chatSessionToken) {
+        chatSessionToken = String(data.chatSessionToken);
+        chatSessionExpiresAt = Number(data.chatSessionExpiresAt || Date.now() + 18 * 60 * 1000);
+        hideAndResetTurnstileWidget();
       }
 
       history.pop();
@@ -362,8 +399,6 @@ export function createAiDesk({
         });
       }
       renderMessages();
-      // Gently pre-warm next single-use token for smooth follow-up turns
-      warmTurnstileToken('chat');
     } catch (err) {
       console.warn('[Concierge AI] Request failed', {
         status: err?.status || 0,
@@ -407,5 +442,9 @@ export function createAiDesk({
     updateVisibility,
     open,
     close,
+    clearSession: () => {
+      clearChatSession();
+      hideAndResetTurnstileWidget();
+    },
   };
 }

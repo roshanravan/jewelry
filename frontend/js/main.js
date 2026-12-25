@@ -892,6 +892,7 @@ async function init() {
   // Clear private session button
   els.btnClearSession.addEventListener('click', () => {
     clearDraft();
+    if (AI_DESK?.clearSession) AI_DESK.clearSession();
     showToast('Private session draft cleared.');
     if (STATE.mode) {
       STATE = createInitialState(STATE.mode);
