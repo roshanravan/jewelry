@@ -241,6 +241,10 @@
     </div>
     <div class="ai-chips-bar" id="aiStarterChips" aria-label="Quick concierge topics"></div>
     <div class="ai-messages" id="aiMessages"></div>
+    <div id="turnstileSlot" class="turnstile-slot" aria-live="polite">
+      <div class="turnstile-slot-label">Quick Security Verification</div>
+      <div id="turnstileMount" class="turnstile-mount"></div>
+    </div>
     <div class="ai-composer">
       <div class="ai-composer-row">
         <textarea class="textarea" id="aiInput" rows="2" placeholder="Ask a gemological question or describe your piece in your own words…" style="min-height: 54px;"></textarea>
@@ -368,8 +372,7 @@
     </div>
   </footer>
 
-  <!-- Toast Container & Invisible Turnstile Mount -->
-  <div id="turnstileMount" class="turnstile-mount" aria-hidden="true"></div>
+  <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script type="module" src="./js/main.js"></script>

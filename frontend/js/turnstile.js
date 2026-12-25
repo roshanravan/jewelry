@@ -1,24 +1,32 @@
 /**
- * Optional Cloudflare Turnstile Invisible/Managed Anti-Bot Helper (v2.3 Hardened).
- * - When CONCIERGE_CONFIG.TURNSTILE_SITE_KEY is blank (''), loads ZERO external scripts
- *   and resolves '' immediately so the platform falls back seamlessly to honeypot + rate limits.
- * - Waits cleanly for `turnstile.ready()`, serializes widget renders, pre-warms a fresh
- *   single-use token on drawer open, and supports forced token refresh on 403 expiry retries.
+ * Optional Cloudflare Turnstile Invisible/Managed Anti-Bot Helper (v2.3.1 — Inline Docked).
+ * - Never floats over the page/footer.
+ * - Docked neatly inside #aiDrawer just above .ai-composer (and relocates inline inside
+ *   .dispatch-panel / .ocr-panel only if an interactive check is needed while the drawer is closed).
+ * - Stays collapsed (0px visual footprint) during normal invisible verification, reveals ONLY
+ *   when turnstileRequired is true AND an interactive challenge or 403 retry is active, and
+ *   auto-collapses immediately once a verified token is issued.
  */
 
 import { CONCIERGE_CONFIG } from '../config.js';
 
 const TOKEN_MAX_AGE_MS = 240_000; // Refresh before Turnstile's 300s expiry window
-const TOKEN_TIMEOUT_MS = 15_000;  // Allow generous time for managed checks on slow mobile links
+const TOKEN_TIMEOUT_MS = 15_000;
 
 let scriptPromise = null;
 let widgetId = null;
 let inflightTokenPromise = null;
 let cachedToken = '';
 let cachedTokenAt = 0;
+let turnstileRequired = false;
 
 export function isTurnstileConfigured() {
   return Boolean((CONCIERGE_CONFIG.TURNSTILE_SITE_KEY || '').trim());
+}
+
+export function setTurnstileRequired(required) {
+  turnstileRequired = Boolean(required);
+  if (!turnstileRequired) setSlotVisible(false);
 }
 
 export function isTurnstileErrorResponse(status, json) {
@@ -26,6 +34,55 @@ export function isTurnstileErrorResponse(status, json) {
   const code = String(json?.code || '');
   if (code.startsWith('TURNSTILE_')) return true;
   return /anti-bot|turnstile/i.test(String(json?.error || ''));
+}
+
+function getSlotEl() {
+  return document.getElementById('turnstileSlot');
+}
+
+function setSlotVisible(visible) {
+  const slot = getSlotEl();
+  if (!slot) return;
+  const shouldShow = Boolean(visible && turnstileRequired);
+  slot.classList.toggle('is-visible', shouldShow);
+}
+
+/**
+ * Keeps #turnstileSlot docked inside #aiDrawer just above .ai-composer by default.
+ * If a submit/OCR flow runs while #aiDrawer is closed, docks inline inside .dispatch-panel
+ * or .ocr-panel so the widget never floats over the viewport and stays visible if interactive.
+ */
+export function dockTurnstileSlot(target = 'drawer') {
+  const slot = getSlotEl();
+  if (!slot) return;
+
+  if (target === 'drawer') {
+    const drawer = document.getElementById('aiDrawer');
+    const composer = drawer?.querySelector('.ai-composer');
+    if (drawer && composer && slot.parentElement !== drawer) {
+      drawer.insertBefore(slot, composer);
+    }
+    return;
+  }
+
+  const drawerHidden = document.getElementById('aiDrawer')?.hidden !== false;
+  if (!drawerHidden) {
+    dockTurnstileSlot('drawer');
+    return;
+  }
+
+  if (target === 'submit') {
+    const panel = document.querySelector('.dispatch-panel');
+    const buttons = panel?.querySelector('.dispatch-buttons');
+    if (panel && buttons && slot.parentElement !== panel) {
+      panel.insertBefore(slot, buttons);
+    }
+  } else if (target === 'ocr_lab') {
+    const ocrPanel = document.querySelector('.ocr-panel');
+    if (ocrPanel && ocrPanel.parentElement && slot.parentElement !== ocrPanel.parentElement) {
+      ocrPanel.insertAdjacentElement('afterend', slot);
+    }
+  }
 }
 
 function waitForTurnstileReady() {
@@ -39,7 +96,7 @@ function waitForTurnstileReady() {
         window.turnstile.ready(() => resolve(window.turnstile));
         return;
       } catch {
-        // Fall through to direct resolve
+        // Fall through
       }
     }
     resolve(window.turnstile);
@@ -79,17 +136,25 @@ export function clearCachedTurnstileToken() {
   cachedTokenAt = 0;
 }
 
-function mintFreshToken(action = 'submit') {
+function mintFreshToken(action = 'submit', { revealOnStart = false } = {}) {
   if (inflightTokenPromise) return inflightTokenPromise;
 
   inflightTokenPromise = (async () => {
     const siteKey = (CONCIERGE_CONFIG.TURNSTILE_SITE_KEY || '').trim();
     if (!siteKey) return '';
 
+    const dockTarget = action === 'submit' ? 'submit' : action === 'ocr_lab' ? 'ocr_lab' : 'drawer';
+    dockTurnstileSlot(dockTarget);
+
+    if (revealOnStart && turnstileRequired) {
+      setSlotVisible(true);
+    }
+
     try {
       const turnstile = await loadTurnstileScript();
       if (!turnstile || typeof turnstile.render !== 'function') {
         console.warn('[Turnstile] API unavailable after script load.');
+        setSlotVisible(false);
         return '';
       }
 
@@ -99,14 +164,19 @@ function mintFreshToken(action = 'submit') {
         return '';
       }
 
+      const activeTheme = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+
       return await new Promise((resolve) => {
         let settled = false;
         const finish = (token, reason = '') => {
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          if (!token && reason) {
+          if (token) {
+            setSlotVisible(false);
+          } else if (reason) {
             console.warn(`[Turnstile] Token unavailable (${reason}) for action "${action}".`);
+            setSlotVisible(false);
           }
           resolve(token || '');
         };
@@ -127,10 +197,18 @@ function mintFreshToken(action = 'submit') {
           widgetId = turnstile.render(mount, {
             sitekey: siteKey,
             action: String(action || 'submit').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32),
+            theme: activeTheme,
+            size: 'normal',
             execution: 'render',
             appearance: 'interaction-only',
             retry: 'auto',
             'refresh-expired': 'auto',
+            'before-interactive-callback': () => {
+              if (turnstileRequired) setSlotVisible(true);
+            },
+            'after-interactive-callback': () => {
+              setSlotVisible(false);
+            },
             callback: (token) => finish(token),
             'error-callback': (errCode) => finish('', `widget_error:${errCode || 'unknown'}`),
             'expired-callback': () => {
@@ -145,6 +223,7 @@ function mintFreshToken(action = 'submit') {
       });
     } catch (err) {
       console.warn(`[Turnstile] Script load failed (${err?.message || 'network'}).`);
+      setSlotVisible(false);
       return '';
     } finally {
       inflightTokenPromise = null;
@@ -155,13 +234,13 @@ function mintFreshToken(action = 'submit') {
 }
 
 /**
- * Pre-warms a fresh single-use token in the background (e.g., when opening the AI drawer)
- * so the user's first request has zero Turnstile wait latency.
+ * Pre-warms a fresh single-use token silently while collapsed (zero visual footprint)
+ * whenever Turnstile is required and configured.
  */
 export function warmTurnstileToken(action = 'chat') {
-  if (!isTurnstileConfigured()) return;
+  if (!isTurnstileConfigured() || !turnstileRequired) return;
   if (cachedToken && Date.now() - cachedTokenAt < TOKEN_MAX_AGE_MS) return;
-  mintFreshToken(action).then((tok) => {
+  mintFreshToken(action, { revealOnStart: false }).then((tok) => {
     if (tok) {
       cachedToken = tok;
       cachedTokenAt = Date.now();
@@ -179,8 +258,8 @@ export function initTurnstile() {
 /**
  * Obtains a valid single-use Turnstile token for /api/chat, /api/ocr-lab, or /api/submit.
  * - Consumes a fresh pre-warmed token once (unless forceRefresh is true).
- * - Always clears the cached token on consumption so single-use tokens are never replayed.
- * - Returns '' immediately when Turnstile is unconfigured.
+ * - On forceRefresh (e.g., 403 retry), reveals the docked inline slot while verifying,
+ *   then auto-collapses immediately upon verification.
  */
 export async function getTurnstileToken(action = 'submit', { forceRefresh = false } = {}) {
   if (!isTurnstileConfigured()) return '';
@@ -192,7 +271,7 @@ export async function getTurnstileToken(action = 'submit', { forceRefresh = fals
   }
 
   clearCachedTurnstileToken();
-  return mintFreshToken(action);
+  return mintFreshToken(action, { revealOnStart: forceRefresh });
 }
 
 /**

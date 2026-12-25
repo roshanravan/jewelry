@@ -148,12 +148,48 @@ a:hover {
   transition: opacity var(--dur-fast) var(--ease-luxury);
 }
 
-.turnstile-mount {
-  position: fixed;
-  bottom: 1rem;
-  right: 1rem;
-  z-index: 120;
+/* Inline Docked Turnstile Verification Slot (Never floats over viewport) */
+.turnstile-slot {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  padding: 0 1.15rem;
+  border-top: 0 solid var(--border-subtle);
+  background: var(--bg-dossier);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-luxury), padding var(--dur-fast) var(--ease-luxury);
+}
+
+.turnstile-slot.is-visible {
+  height: auto;
+  overflow: visible;
+  opacity: 1;
+  padding: 0.65rem 1.15rem 0.7rem;
+  border-top: 1px solid var(--border-subtle);
   pointer-events: auto;
+}
+
+.turnstile-slot-label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.4rem;
+}
+
+.turnstile-mount {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: 0;
+}
+
+.dispatch-panel .turnstile-slot.is-visible {
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--accent-hairline);
+  border-radius: var(--radius-sm);
 }
 
 /* Opt-In Lab Report OCR Card & Provenance Badge */

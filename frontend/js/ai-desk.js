@@ -10,7 +10,13 @@
 
 import { CONCIERGE_CONFIG } from '../config.js';
 import { escapeHtml } from './dossier.js';
-import { getTurnstileToken, warmTurnstileToken, isTurnstileErrorResponse } from './turnstile.js';
+import {
+  getTurnstileToken,
+  warmTurnstileToken,
+  dockTurnstileSlot,
+  setTurnstileRequired,
+  isTurnstileErrorResponse,
+} from './turnstile.js';
 
 const STARTER_CHIPS_BY_MODE = {
   landing: [
@@ -208,6 +214,7 @@ export function createAiDesk({
     updateVisibility();
     renderStarterChips();
     renderMessages();
+    dockTurnstileSlot('drawer');
     drawerEl.hidden = false;
     backdropEl.hidden = false;
     warmTurnstileToken('chat');
@@ -241,6 +248,7 @@ export function createAiDesk({
       const json = await res.json();
       if (json && json.ok) {
         available = Boolean(json.aiEnabled);
+        setTurnstileRequired(Boolean(json.turnstileRequired));
         updateVisibility();
         if (onHealthUpdate) {
           onHealthUpdate({
