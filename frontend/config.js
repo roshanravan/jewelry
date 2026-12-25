@@ -46,10 +46,10 @@ export const CONCIERGE_CONFIG = {
   // UI defaults
   DEFAULT_THEME: 'dark', // 'dark' (Dark Salon) or 'light' (Light Editorial)
 
-  // Optional Cloudflare Turnstile (invisible/managed anti-bot) & cookieless Web Analytics
-  // Leave blank ('') to fall back gracefully to honeypot + rate limiting / zero beacons
-  TURNSTILE_SITE_KEY: '',
-  CF_WEB_ANALYTICS_TOKEN: '',
+  // Public Cloudflare Turnstile (invisible/managed anti-bot) & cookieless Web Analytics
+  // Both values below are public client-side keys (never place TURNSTILE_SECRET_KEY here)
+  TURNSTILE_SITE_KEY: '0x4AAAAAAHBUp0QdivoWPQFp',
+  CF_WEB_ANALYTICS_TOKEN: '5c1f1ba8a6b846e8add7775b3e11bf0d',
 
   // Client-side upload guardrails (aligned with Worker & Resend 40 MB ceiling)
   UPLOAD_LIMITS: {
