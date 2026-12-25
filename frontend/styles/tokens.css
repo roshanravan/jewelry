@@ -1,0 +1,115 @@
+/* ==========================================================================
+   Rayan Gems Inc. — Smart Jewelry Concierge Design Tokens
+   Default: Dark Salon | Toggle: Light Editorial
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  /* Motion */
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-med: 280ms;
+
+  /* Layout */
+  --max-width: 1320px;
+  --header-height: 68px;
+}
+
+/* Dark Salon Theme (Default) */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0b0c0f;
+  --bg-surface: #12141a;
+  --bg-elevated: #181b23;
+  --bg-dossier: #101218;
+  --bg-input: #0e1015;
+  --bg-hover: rgba(200, 169, 110, 0.08);
+  --bg-selected: rgba(200, 169, 110, 0.14);
+
+  --ink-primary: #f3efe6;
+  --ink-secondary: #b7b0a3;
+  --ink-muted: #7f796e;
+  --ink-inverse: #0b0c0f;
+
+  --accent: #c8a96e;
+  --accent-strong: #dfc48f;
+  --accent-soft: rgba(200, 169, 110, 0.16);
+  --accent-hairline: rgba(200, 169, 110, 0.28);
+
+  --border-subtle: rgba(243, 239, 230, 0.08);
+  --border-default: rgba(243, 239, 230, 0.14);
+  --border-strong: rgba(200, 169, 110, 0.42);
+
+  --status-ok: #68b88a;
+  --status-ok-bg: rgba(104, 184, 138, 0.12);
+  --status-warn: #d8a657;
+  --status-warn-bg: rgba(216, 166, 87, 0.12);
+  --status-danger: #de7575;
+  --status-danger-bg: rgba(222, 117, 117, 0.13);
+  --status-info: #85a8d0;
+  --status-info-bg: rgba(133, 168, 208, 0.12);
+
+  --shadow-card: 0 14px 40px rgba(0, 0, 0, 0.42);
+  --shadow-float: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --glow-gold: radial-gradient(600px circle at 50% -10%, rgba(200, 169, 110, 0.12), transparent 65%);
+}
+
+/* Light Editorial Theme */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f5f1e9;
+  --bg-dossier: #fdfcf9;
+  --bg-input: #ffffff;
+  --bg-hover: rgba(143, 111, 54, 0.06);
+  --bg-selected: rgba(143, 111, 54, 0.11);
+
+  --ink-primary: #17181c;
+  --ink-secondary: #4c4942;
+  --ink-muted: #777267;
+  --ink-inverse: #faf8f4;
+
+  --accent: #8f6f36;
+  --accent-strong: #6e5322;
+  --accent-soft: rgba(143, 111, 54, 0.11);
+  --accent-hairline: rgba(143, 111, 54, 0.30);
+
+  --border-subtle: rgba(23, 24, 28, 0.08);
+  --border-default: rgba(23, 24, 28, 0.15);
+  --border-strong: rgba(143, 111, 54, 0.48);
+
+  --status-ok: #257048;
+  --status-ok-bg: rgba(37, 112, 72, 0.09);
+  --status-warn: #996416;
+  --status-warn-bg: rgba(153, 100, 22, 0.10);
+  --status-danger: #a83333;
+  --status-danger-bg: rgba(168, 51, 51, 0.09);
+  --status-info: #2d5c8f;
+  --status-info-bg: rgba(45, 92, 143, 0.09);
+
+  --shadow-card: 0 12px 32px rgba(23, 24, 28, 0.06);
+  --shadow-float: 0 24px 60px rgba(23, 24, 28, 0.14);
+  --glow-gold: radial-gradient(640px circle at 50% -10%, rgba(143, 111, 54, 0.09), transparent 65%);
+}

@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rayan Gems Inc. — Private Jewelry Concierge, Trade Desk & Independent Appraisals</title>
+  <meta name="description" content="Discreet private jewelry advisory, NYC Diamond District B2B trade desk, and independent gemological appraisals by Rayan Gems Inc. (Member, DDC & WFDB)." />
+  <meta name="theme-color" content="#0b0c0f" />
+
+  <!-- Editorial & Monospace Typography (graceful system fallback offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/layout.css" />
+  <link rel="stylesheet" href="./styles/print.css" />
+</head>
+<body>
+  <!-- Persistent Credential Anchor -->
+  <div class="authority-bar" role="banner">
+    <strong>Rayan Gems Inc.</strong> · Est. 2006 · 50 West 47th Street, #1101, New York, NY 10036 · Member, DDC &amp; WFDB · Gemologist &amp; Independent Appraiser
+  </div>
+
+  <!-- Navigation Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <button type="button" class="brand-mark" id="btnHomeLogo" aria-label="Return to Rayan Gems Concierge Home">
+        <span class="brand-monogram" aria-hidden="true">RG</span>
+        <span class="brand-title">
+          <span class="brand-name">Rayan Gems Inc.</span>
+          <span class="brand-sub">Private Advisory · Trade Desk · Appraisals</span>
+        </span>
+      </button>
+
+      <div class="header-actions">
+        <a href="https://rayangemsinc.square.site/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm header-store-link" title="Browse available inventory & book appointments">
+          Browse Online Store ↗
+        </a>
+        <button type="button" class="btn btn-ghost btn-sm header-info-btn" id="btnOpenSalonInfo" title="Heritage, Office Hours & Client Policies">
+          About &amp; Policies
+        </button>
+        <button type="button" class="btn btn-outline-gold btn-sm" id="btnOpenAiDesk" hidden>
+          <span>✦</span> Ask Concierge Desk
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnClearSession" hidden title="Clear locally saved draft">
+          Clear Session
+        </button>
+        <button type="button" class="btn icon-btn" id="btnThemeToggle" aria-label="Switch color theme" title="Toggle Dark Salon / Light Editorial">
+          <span id="themeIcon" aria-hidden="true">☀</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Application Shell -->
+  <main class="app-shell" id="appRoot">
+    <!-- Landing View: Three Equal Pillars -->
+    <section class="landing-view" id="landingView" aria-label="Choose Advisory Pillar">
+      <div class="hero-block">
+        <div class="hero-eyebrow">Est. 2006 · New York Diamond District · Private &amp; Trade Desk</div>
+        <h1>Discreet Gemological Advisory,<br /><em>Prepared Like a Private File.</em></h1>
+        <p class="hero-lead">
+          Since 2006, Rayan Gems Inc. has guided private collectors, estates, and trade peers on fancy colored diamonds,
+          precious gemstones, and signed antique jewelry. Select a desk below to prepare a structured Digital Case Dossier—never
+          automated valuations, never public listings.
+        </p>
+        <div id="draftResumeSlot"></div>
+      </div>
+
+      <div class="pillars-grid">
+        <!-- Pillar 1: Private Clients -->
+        <article class="pillar-card">
+          <div class="pillar-kicker">Pillar I · Private Advisory</div>
+          <h2>Private Clients</h2>
+          <p class="pillar-desc">
+            Confidential, advisor-led guidance for acquiring important diamonds, colored gemstones, and signed pieces—or
+            crafting an exit strategy for personal and inherited collections.
+          </p>
+          <ul class="pillar-highlights">
+            <li>Natural &amp; fancy color diamonds, colored stones, signed vintage</li>
+            <li>Dedicated Estate &amp; Inherited Collection pathway</li>
+            <li>Auction, private placement, or direct acquisition strategy</li>
+          </ul>
+          <div class="pillar-actions">
+            <button type="button" class="btn btn-primary pillar-door-btn" data-open-mode="retail-buy">
+              <span><strong>Buy / Source</strong><span class="door-sub">Guided acquisition &amp; bespoke search</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn pillar-door-btn" data-open-mode="retail-sell">
+              <span><strong>Sell / Consign</strong><span class="door-sub">Private sale, consignment, or second opinion</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn btn-outline-gold pillar-door-btn" data-open-mode="estate">
+              <span><strong>Inherited / Estate Collection</strong><span class="door-sub">For families, executors &amp; estate attorneys</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Pillar 2: Trade & Dealers -->
+        <article class="pillar-card">
+          <div class="pillar-kicker">Pillar II · B2B / Wholesale</div>
+          <h2>Trade &amp; Dealers</h2>
+          <p class="pillar-desc">
+            Direct 47th Street terminology for diamond and gemstone dealers, jewelers, and private brokers.
+            Switch anytime between Guided Steps and single-page Rapid Sheet mode.
+          </p>
+          <ul class="pillar-highlights">
+            <li>Specific RFQs, client wanted lists &amp; memo inquiries</li>
+            <li>Important singles, parcels &amp; complete estate lots</li>
+            <li>Optional confidential brokerage (off-market private matching)</li>
+          </ul>
+          <div class="pillar-actions">
+            <button type="button" class="btn btn-primary pillar-door-btn" data-open-mode="trade-buy">
+              <span><strong>Buy / RFQ &amp; Memo</strong><span class="door-sub">Direct sourcing, wanted lists &amp; memo desk</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="btn pillar-door-btn" data-open-mode="trade-sell">
+              <span><strong>Sell / Offer Merchandise</strong><span class="door-sub">Singles, parcels, estates &amp; confidential brokerage</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </article>
+
+        <!-- Pillar 3: Standalone Appraisals -->
+        <article class="pillar-card">
+          <div class="pillar-kicker">Pillar III · Independent Valuation</div>
+          <h2>Standalone Appraisals</h2>
+          <p class="pillar-desc">
+            Authoritative, USPAP-aligned jewelry appraisal take-in serving private clients, insurance holders,
+            estate attorneys, and trade professionals—single pieces or multi-item schedules.
+          </p>
+          <ul class="pillar-highlights">
+            <li>Insurance (RRV), Estate / Divorce / Donation (FMV) &amp; Liquidation</li>
+            <li>Multi-item dossier support with optional lab &amp; gem specs</li>
+            <li>Archival printable PDF copy + secure paperwork upload</li>
+          </ul>
+          <div class="pillar-actions">
+            <button type="button" class="btn btn-primary pillar-door-btn" data-open-mode="appraisal">
+              <span><strong>Start Appraisal Take-In</strong><span class="door-sub">Insurance, estate, resale &amp; formal documentation</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <div class="assurance-strip" aria-label="Advisory Standards">
+        <div class="assurance-item">
+          <h3>Human Authority Only</h3>
+          <p>Every dossier is personally reviewed by Rayan Gems Inc. Automated tools educate and organize intake—they never authenticate items or issue binding appraisals.</p>
+        </div>
+        <div class="assurance-item">
+          <h3>Zero Public Storage</h3>
+          <p>Client contact details, photos, and lab certificates are never stored in public repositories—they relay directly to Rayan Gems Inc. or your chosen dispatch channel.</p>
+        </div>
+        <div class="assurance-item">
+          <h3>Multi-Channel Handoff</h3>
+          <p>Submit securely online with photos/PDFs, dispatch via tagged WhatsApp Concierge, copy a clean text dossier, or save a printable archival PDF.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Intake Workspace View -->
+    <section class="workspace-view" id="workspaceView" hidden aria-label="Concierge Intake Workspace">
+      <div class="workspace-topbar">
+        <div class="workspace-title-group">
+          <button type="button" class="btn btn-ghost btn-sm" id="btnBackHome">← Pillars</button>
+          <span class="pillar-badge" id="wsPillarBadge">Private Advisory</span>
+          <h1 id="wsTitle">Concierge Intake</h1>
+        </div>
+        <div class="workspace-controls">
+          <div class="segmented-toggle" id="rapidModeToggle" hidden role="tablist" aria-label="Trade Entry Layout">
+            <button type="button" class="is-active" data-layout="guided" role="tab" aria-selected="true">Guided Steps</button>
+            <button type="button" data-layout="rapid" role="tab" aria-selected="false">47th St Rapid Sheet</button>
+          </div>
+          <button type="button" class="btn btn-outline-gold btn-sm" id="btnSmartParse" hidden>
+            ✦ Describe to Pre-Fill
+          </button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Left Column: Stepper & Form -->
+        <div class="intake-column">
+          <div class="step-rail" id="stepRail"></div>
+          <div class="intake-card" id="intakeMount"></div>
+        </div>
+
+        <!-- Right Column: Live Digital Case Dossier -->
+        <aside class="dossier-column" id="dossierColumn" aria-label="Live Digital Case Dossier">
+          <div class="dossier-card" id="dossierCard"></div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Sticky Bottom Dossier Trigger -->
+  <div class="mobile-dossier-bar" id="mobileDossierBar" hidden>
+    <div>
+      <div class="dossier-label" id="mobileDossierId">RG-2612-XXXX</div>
+      <div style="font-size: 0.78rem; color: var(--ink-secondary);" id="mobileDossierStatus">Dossier live · 0% complete</div>
+    </div>
+    <button type="button" class="btn btn-outline-gold btn-sm" id="btnToggleMobileDossier">View Dossier</button>
+  </div>
+
+  <!-- Hallmark & Metal Stamp Decoder Modal -->
+  <div class="modal-backdrop" id="decoderModal" hidden role="dialog" aria-modal="true" aria-labelledby="decoderTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <div class="dossier-label">MineralAtlas Reference</div>
+          <h3 id="decoderTitle">Hallmark, Purity Stamp &amp; Signed House Decoder</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseDecoder" aria-label="Close decoder">✕ Close</button>
+      </div>
+      <div class="modal-body" id="decoderBody"></div>
+    </div>
+  </div>
+
+  <!-- Optional AI Concierge Desk Drawer (Auto-enabled only when Worker AI is live) -->
+  <div class="ai-drawer-backdrop" id="aiBackdrop" hidden></div>
+  <aside class="ai-drawer" id="aiDrawer" hidden aria-label="AI Concierge Desk Assistant">
+    <div class="ai-drawer-header">
+      <div>
+        <div class="dossier-label">AI-Assisted Advisory Desk</div>
+        <h3 id="aiDrawerTitle">Concierge Gemology Desk</h3>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseAiDrawer" aria-label="Close AI Desk">✕</button>
+    </div>
+    <div class="ai-drawer-guardrail">
+      Educational guidance &amp; dossier preparation only. Never authenticates items, issues appraisals, or quotes binding offers.
+    </div>
+    <div class="ai-messages" id="aiMessages"></div>
+    <div class="ai-composer">
+      <div class="ai-composer-row">
+        <textarea class="textarea" id="aiInput" rows="2" placeholder="Ask a gemological question or describe your piece in your own words…" style="min-height: 54px;"></textarea>
+      </div>
+      <div style="display:flex; gap:0.5rem; justify-content:space-between; align-items:center;">
+        <button type="button" class="btn btn-outline-gold btn-sm" id="btnAiParseAction" hidden>✦ Pre-Fill Current Dossier</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnAiSend" style="margin-left:auto;">Send</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Maison Heritage, Visit & Policies Modal -->
+  <div class="modal-backdrop" id="salonModal" hidden role="dialog" aria-modal="true" aria-labelledby="salonModalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <div class="dossier-label">Rayan Gems Inc. · Est. 2006</div>
+          <h3 id="salonModalTitle">Heritage, Private Office &amp; Client Policies</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseSalonModal" aria-label="Close heritage and policies">✕ Close</button>
+      </div>
+      <div class="modal-body salon-modal-body">
+        <section class="salon-section">
+          <h4>Our Philosophy &amp; Heritage</h4>
+          <p>
+            <em>“A well-informed client is our most important asset.”</em> Since 2006, Rayan Gems Inc.—led by gemologist and
+            independent appraiser Farshid Roshanravan (Member, DDC &amp; WFDB)—has counseled discerning clients on fancy colored
+            diamonds, important natural diamonds, fine colored gemstones, signed &amp; antique jewelry, antique engagement rings,
+            and <em>objets de vertu</em>. Every acquisition is anchored in third-party laboratory verification, longstanding
+            Diamond District relationships, and candid gemological education.
+          </p>
+        </section>
+
+        <section class="salon-section">
+          <h4>Private Office, Hours &amp; Appointments</h4>
+          <dl class="dossier-kv" style="margin-bottom:0.85rem;">
+            <dt>Office Address</dt>
+            <dd>50 West 47th Street, #1101, New York, NY 10036</dd>
+            <dt>Hours (ET)</dt>
+            <dd>Monday – Friday, 9:00 AM – 5:00 PM · Saturday &amp; Sunday Closed</dd>
+            <dt>Direct Desk</dt>
+            <dd><a href="tel:+16467097217">+1 (646) 709-7217</a> · <a href="mailto:rayan.gems.inc@gmail.com">rayan.gems.inc@gmail.com</a></dd>
+            <dt>Appointments</dt>
+            <dd>Private Consultation (30 min) · Virtual Shopping (1 hr) · Office / Curbside Pickup (10 min)</dd>
+          </dl>
+          <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
+            <a href="https://rayangemsinc.square.site/" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Browse Online Store &amp; Book ↗</a>
+            <a href="https://g.page/rayan.gems.inc" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Google Maps Directions ↗</a>
+            <a href="https://roshanravan.omg.lol/vcard.vcf" class="btn btn-outline-gold btn-sm">Save Contact (vCard)</a>
+          </div>
+        </section>
+
+        <section class="salon-section">
+          <h4>7-Day Inspection, Return &amp; Exchange Policy</h4>
+          <p>
+            Online store purchases carry a <strong>7-day inspection window</strong> from delivery for return or exchange for store
+            credit (all sales are final after 7 days; custom or <em>Final Sale</em> pieces are non-returnable). Returned jewelry must
+            remain unworn, unaltered, and in original delivered condition—please notify us immediately upon delivery regarding any
+            transit or condition concern. Returns must be pre-arranged and shipped via registered, fully insured courier for full
+            retail value; upon condition verification, refunds (less non-refundable shipping and sizing fees) process within
+            3 business days.
+          </p>
+        </section>
+
+        <section class="salon-section">
+          <h4>Gemological Grading &amp; Disclosure Standards</h4>
+          <p>
+            Because mountings restrict complete observation, weights and grades of mounted gemstones are approximate estimates
+            calculated by standard measurement formulas unless accompanied by an independent laboratory certificate (GIA, AGL, GRS,
+            SSEF, Gübelin, IGI, AGS). Major diamonds are graded against GIA permanent master comparison stones; melee diamonds by
+            approximate weight and average GIA grades; colored gemstones under GIA nomenclature alongside GemeWizard and/or GIA
+            GemSets. Unless expressly stated otherwise, colored gemstones and pearls are conservatively assumed subject to stable
+            or potentially undetected enhancement.
+          </p>
+        </section>
+
+        <section class="salon-section">
+          <h4>Period, Vintage &amp; Attribution Standards</h4>
+          <p>
+            Authenticity, antiquity, and decorative period or <em>circa</em> attributions are established through careful study of
+            materials, manufacturing methods, hallmarks, signatures, lapidary evolution, and gemological archives—recognizing that
+            historical decorative periods naturally overlap in influence.
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Persistent Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand-line">
+        <strong>Rayan Gems Inc.</strong> · Est. 2006 · 50 West 47th Street, #1101, New York, NY 10036 · Member, DDC &amp; WFDB
+      </div>
+      <div class="footer-hours-line">
+        Mon – Fri, 9:00 AM – 5:00 PM ET (Sat–Sun Closed) ·
+        <a href="tel:+16467097217">+1 (646) 709-7217</a> ·
+        <a href="mailto:rayan.gems.inc@gmail.com">rayan.gems.inc@gmail.com</a>
+      </div>
+
+      <nav class="footer-links" aria-label="Rayan Gems Store, Policies & Social Channels">
+        <a href="https://rayangemsinc.square.site/" target="_blank" rel="noopener noreferrer" class="footer-link-featured">Browse Online Store ↗</a>
+        <button type="button" class="footer-link-btn" data-open-salon-modal="1">Heritage, Hours &amp; Policies</button>
+        <a href="https://g.page/rayan.gems.inc" target="_blank" rel="noopener noreferrer">Location &amp; Directions</a>
+        <a href="https://wa.me/16467097217" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a href="https://t.me/rayangemsinc" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="https://m.me/rayan.gems.inc" target="_blank" rel="noopener noreferrer">Messenger</a>
+        <a href="https://www.instagram.com/rayan.gems.inc/" target="_blank" rel="noopener noreferrer">Instagram</a>
+        <a href="https://www.linkedin.com/in/farshid-roshanravan/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <a href="https://www.facebook.com/rayan.gems.inc" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a href="https://twitter.com/Roshanravan" target="_blank" rel="noopener noreferrer">X / Twitter</a>
+        <a href="https://www.tiktok.com/@rayangemsinc" target="_blank" rel="noopener noreferrer">TikTok</a>
+        <a href="https://keybase.io/roshanravan" target="_blank" rel="noopener noreferrer">Keybase</a>
+        <a href="https://roshanravan.omg.lol/vcard.vcf">Save vCard</a>
+        <a href="https://s3.privyr.com/privacy/privacy-policy.html?d=eyJlbWFpbCI6InJheWFuLmdlbXMuaW5jQGdtYWlsLmNvbSIsImNvbXBhbnkiOiJSYXlhbiBHZW1zIEluYyIsImdlbl9hdCI6IjIwMjItMDctMjZUMDA6NDk6MjMuNzM3WiJ9" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+      </nav>
+
+      <p class="footer-disclaimer">
+        All online intake dossiers, gemological notes, and educational insights are preliminary and non-binding.
+        Final examination, authentication, appraisal, and commercial terms are conducted exclusively by Rayan Gems Inc.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+{
+  "schema": "rayan.concierge.case_dossier.v1",
+  "alignedWith": "MineralAtlas Shared Jewelry Record (schema_v1.sql + schema_v2_upgrade.sql)",
+  "caseIdFormat": "RG-YYMM-XXXX",
+  "authorityDisclaimer": "Client-reported intake dossier only. Preliminary guidance is educational and non-binding. Final identification, authentication, appraisal, and commercial terms are performed exclusively by Rayan Gems Inc.",
+  "pillars": {
+    "private": {
+      "label": "Private Clients",
+      "modes": ["retail-buy", "retail-sell", "estate"]
+    },
+    "trade": {
+      "label": "Trade & Dealers",
+      "modes": ["trade-buy", "trade-sell"]
+    },
+    "appraisal": {
+      "label": "Standalone Appraisals",
+      "modes": ["appraisal"]
+    }
+  },
+  "modes": {
+    "retail-buy": {
+      "pillar": "private",
+      "waTag": "RETAIL-BUY",
+      "tone": "retail",
+      "title": "Private Acquisition & Sourcing",
+      "supportsMultiItem": false
+    },
+    "retail-sell": {
+      "pillar": "private",
+      "waTag": "RETAIL-SELL",
+      "tone": "retail",
+      "title": "Private Sale & Consignment Advisory",
+      "supportsMultiItem": true
+    },
+    "estate": {
+      "pillar": "private",
+      "waTag": "ESTATE",
+      "tone": "retail",
+      "title": "Inherited & Estate Collection Advisory",
+      "supportsMultiItem": true
+    },
+    "trade-buy": {
+      "pillar": "trade",
+      "waTag": "TRADE-RFQ",
+      "tone": "trade",
+      "title": "Trade RFQ & Memo Desk",
+      "supportsMultiItem": true,
+      "supportsRapidMode": true
+    },
+    "trade-sell": {
+      "pillar": "trade",
+      "waTag": "TRADE-OFFER",
+      "tone": "trade",
+      "title": "Trade Offer & Confidential Brokerage",
+      "supportsMultiItem": true,
+      "supportsRapidMode": true
+    },
+    "appraisal": {
+      "pillar": "appraisal",
+      "waTag": "APPRAISAL",
+      "tone": "appraisal",
+      "title": "Independent Jewelry Appraisal Take-In",
+      "supportsMultiItem": true
+    }
+  },
+  "waHeaderTemplate": "[RG-WEB | {WA_TAG} | ID: {CASE_ID}]",
+  "itemTypeGroups": [
+    {
+      "group": "Fine Jewelry",
+      "types": [
+        "Rings",
+        "Necklaces",
+        "Pendant Necklaces",
+        "Pendants",
+        "Bracelets",
+        "Earrings",
+        "Brooches",
+        "Chokers",
+        "Lockets"
+      ]
+    },
+    {
+      "group": "Timepieces",
+      "types": [
+        "Watches (including jewelry elements)"
+      ]
+    },
+    {
+      "group": "Accessories",
+      "types": [
+        "Cufflinks",
+        "Tie pins",
+        "Hair accessories (barrettes, hairpins, tiaras)",
+        "Charms",
+        "Anklets"
+      ]
+    },
+    {
+      "group": "Body Jewelry",
+      "types": [
+        "Body chains",
+        "Nose rings",
+        "Toe rings",
+        "Belly chains",
+        "Body piercings"
+      ]
+    },
+    {
+      "group": "Loose Stones & Other",
+      "types": [
+        "Loose Diamond / Gemstone",
+        "Parcel / Estate Lot",
+        "Other"
+      ]
+    }
+  ],
+  "dossierStructure": {
+    "meta": {
+      "caseId": "string (RG-YYMM-XXXX)",
+      "createdUtc": "ISO-8601 UTC timestamp",
+      "pillar": "private | trade | appraisal",
+      "mode": "retail-buy | retail-sell | estate | trade-buy | trade-sell | appraisal",
+      "waHeader": "[RG-WEB | TAG | ID: RG-YYMM-XXXX]",
+      "intakeEntry": "guided | rapid | ai_assisted",
+      "sourceUrl": "string"
+    },
+    "client": {
+      "firstName": "string",
+      "lastName": "string",
+      "fullName": "string",
+      "role": "Owner | Family Member | Estate Attorney | Executor | Trade Buyer | Trade Seller",
+      "company": "string (trade)",
+      "tradeAffiliation": "DDC | WFDB | JBT | RapNet | Polygon | Independent",
+      "email": "string",
+      "mobile": "string (with country code)",
+      "secondaryPhone": "string (optional)",
+      "address": "string (appraisal required)",
+      "preferredChannel": "Email | WhatsApp | Phone"
+    },
+    "appraisal": {
+      "function": "Insurance | Resale | Estate planning | Divorce settlement | Donation | Bankruptcy | Collateral | Damage | Hypothetical | Barter | Liquidation | Other",
+      "functionOther": "string",
+      "purpose": "Retail Replacement Value | Fair Market Value | Liquidation Value | Wholesale Value | Other",
+      "purposeOther": "string",
+      "desiredValue": "string",
+      "hasInsurance": "Yes | No | Maybe",
+      "policyNumber": "string (conditional when hasInsurance === 'Yes')"
+    },
+    "commercial": {
+      "requestType": "string",
+      "submissionType": "string",
+      "budgetOrTarget": "string",
+      "occasionOrGoal": "string",
+      "timelineOrUrgency": "string",
+      "logistics": "NYC 47th St | Armored | FedEx | Insured Courier",
+      "memoAvailable": "Yes | No | N/A",
+      "confidentialPrivateMatch": "boolean"
+    },
+    "items": [
+      {
+        "itemIndex": "number (1-based)",
+        "kind": "jewelry | loose | parcel | set",
+        "category": "string",
+        "itemType": "string",
+        "itemTypeOther": "string",
+        "gemstone": {
+          "speciesOrVariety": "string",
+          "shapeOrCut": "string",
+          "caratOrDimensions": "string",
+          "color": "string",
+          "clarity": "string",
+          "cutGrade": "string",
+          "fluorescence": "string",
+          "fancyIntensity": "string",
+          "fancyHue": "string",
+          "originPreferenceOrClaim": "string",
+          "treatmentStatus": "string",
+          "observationBasis": "client_reported | certificate_stated | unknown"
+        },
+        "jewelry": {
+          "metal": "string",
+          "hallmarks": "string",
+          "signedHouse": "string",
+          "eraOrPeriod": "string",
+          "dateOfPurchase": "string",
+          "purchasePrice": "string",
+          "condition": "string",
+          "pieceCountOrGrossWeight": "string"
+        },
+        "labReport": {
+          "laboratory": "GIA | AGL | GRS | SSEF | GUBELIN | HRD | IGI | OTHER | NONE",
+          "reportNumber": "string",
+          "originalBoxPapers": "string"
+        },
+        "disclosureFlags": [
+          {
+            "ruleId": "string",
+            "severity": "conflict | review | info",
+            "message": "string"
+          }
+        ],
+        "notes": "string"
+      }
+    ],
+    "attachments": [
+      {
+        "filename": "string",
+        "mimeType": "string",
+        "sizeBytes": "number"
+      }
+    ],
+    "generalNotes": "string"
+  }
+}

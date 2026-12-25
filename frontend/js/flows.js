@@ -1,0 +1,1445 @@
+/**
+ * Step definitions, adaptive form renderers, Trade 47th St Rapid Sheet,
+ * multi-item switcher, and validation for all 6 concierge modes.
+ */
+
+import { MODE_META, createEmptyItem } from './state.js';
+import { escapeHtml } from './dossier.js';
+import { evaluateItemInsights, evaluateAppraisalInsight, getTreatmentOptionsForItem } from './insights.js';
+import { renderUploaderHtml } from './uploader.js';
+
+const RETAIL_CATEGORIES = [
+  { value: 'Natural Diamond', sub: 'Loose or mounted colorless diamonds' },
+  { value: 'Fancy Color Diamond', sub: 'Yellow, pink, blue, green, Argyle' },
+  { value: 'Colored Gemstone', sub: 'Ruby, sapphire, emerald, collector gems' },
+  { value: 'Fine / Signed Jewelry', sub: 'Cartier, VCA, Bulgari, bespoke' },
+  { value: 'Antique / Vintage', sub: 'Georgian, Victorian, Art Deco, Retro' },
+  { value: 'Pearls', sub: 'Natural, South Sea, Akoya, Tahitian' },
+  { value: 'Luxury Watch', sub: 'Patek, AP, Rolex, Cartier, vintage' },
+];
+
+const APPRAISAL_FUNCTIONS = [
+  'Insurance',
+  'Resale',
+  'Estate planning',
+  'Divorce settlement',
+  'Donation',
+  'Bankruptcy',
+  'Collateral',
+  'Damage',
+  'Hypothetical',
+  'Barter',
+  'Liquidation',
+  'Other',
+];
+
+const APPRAISAL_PURPOSES = [
+  'Retail Replacement Value',
+  'Fair Market Value',
+  'Liquidation Value',
+  'Wholesale Value',
+  'Other',
+];
+
+const TRADE_AFFILIATIONS = ['DDC', 'WFDB', 'JBT', 'RapNet', 'Polygon', 'Independent / Private Dealer'];
+
+export function getStepsForMode(mode) {
+  switch (mode) {
+    case 'retail-buy':
+      return [
+        { id: 'category', title: 'Category' },
+        { id: 'specs', title: 'Preferences' },
+        { id: 'budget', title: 'Budget & Timeline' },
+        { id: 'media', title: 'Inspiration' },
+        { id: 'contact', title: 'Contact & Dispatch' },
+      ];
+    case 'retail-sell':
+    case 'estate':
+      return [
+        { id: 'submission', title: 'Scope' },
+        { id: 'item', title: 'Item Details' },
+        { id: 'certs', title: 'Certificates' },
+        { id: 'goal', title: 'Strategy' },
+        { id: 'media', title: 'Photos & Docs' },
+        { id: 'contact', title: 'Contact & Dispatch' },
+      ];
+    case 'trade-buy':
+      return [
+        { id: 'request', title: 'Request Type' },
+        { id: 'specs', title: 'Technical Specs' },
+        { id: 'terms', title: 'Commercial Terms' },
+        { id: 'dealer', title: 'Dealer Verification' },
+      ];
+    case 'trade-sell':
+      return [
+        { id: 'offer', title: 'Offer Type' },
+        { id: 'specs', title: 'Merchandise' },
+        { id: 'terms', title: 'Asking Terms' },
+        { id: 'media', title: 'Media & Lists' },
+        { id: 'dealer', title: 'Dealer Verification' },
+      ];
+    case 'appraisal':
+      return [
+        { id: 'client', title: 'Client Info' },
+        { id: 'mandate', title: 'Function & Purpose' },
+        { id: 'items', title: 'Item Details' },
+        { id: 'media', title: 'Photos & Dispatch' },
+      ];
+    default:
+      return [];
+  }
+}
+
+/* ---------- Small UI Builders ---------- */
+
+function renderChoiceCards(name, options, selectedValue, { compact = false } = {}) {
+  return `
+    <div class="choice-grid ${compact ? 'compact' : ''}">
+      ${options
+        .map((opt) => {
+          const val = typeof opt === 'string' ? opt : opt.value;
+          const label = typeof opt === 'string' ? opt : opt.label || opt.value;
+          const sub = typeof opt === 'string' ? '' : opt.sub || '';
+          const isSel = selectedValue === val;
+          return `
+            <button type="button" class="choice-card ${isSel ? 'is-selected' : ''}" data-choice-field="${escapeHtml(name)}" data-choice-value="${escapeHtml(val)}">
+              <span class="choice-card-title">${escapeHtml(label)}</span>
+              ${sub ? `<span class="choice-card-sub">${escapeHtml(sub)}</span>` : ''}
+            </button>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
+function renderSelectOptions(options, current, placeholder = 'Select…') {
+  const opts = [`<option value="">${escapeHtml(placeholder)}</option>`];
+  for (const opt of options) {
+    const val = typeof opt === 'string' ? opt : opt.value;
+    const label = typeof opt === 'string' ? opt : opt.label;
+    opts.push(
+      `<option value="${escapeHtml(val)}" ${current === val ? 'selected' : ''}>${escapeHtml(label)}</option>`
+    );
+  }
+  return opts.join('');
+}
+
+function renderItemTypeGroupedSelect(current, caseSchema, fieldAttr = 'item.itemType', includeLoose = false) {
+  const groups = (caseSchema.itemTypeGroups || []).filter(
+    (g) => includeLoose || g.group !== 'Loose Stones & Other'
+  );
+  const optionsHtml = groups
+    .map(
+      (g) => `
+        <optgroup label="${escapeHtml(g.group)}">
+          ${g.types
+            .map((t) => `<option value="${escapeHtml(t)}" ${current === t ? 'selected' : ''}>${escapeHtml(t)}</option>`)
+            .join('')}
+        </optgroup>
+      `
+    )
+    .join('');
+
+  return `
+    <select class="select" data-bind="${fieldAttr}">
+      <option value="">Select item type…</option>
+      ${optionsHtml}
+      ${!includeLoose ? `<option value="Other" ${current === 'Other' ? 'selected' : ''}>Other (specify)</option>` : ''}
+    </select>
+  `;
+}
+
+function renderMultiItemBar(state) {
+  const meta = MODE_META[state.mode];
+  if (!meta?.supportsMultiItem) return '';
+  return `
+    <div class="items-bar" role="region" aria-label="Items in this Case Dossier">
+      ${state.items
+        .map((it, idx) => {
+          const shortTitle =
+            it.itemType || it.speciesOrVariety || it.category || `Piece ${idx + 1}`;
+          const active = idx === state.activeItemIndex;
+          return `
+            <div class="item-tab ${active ? 'is-active' : ''}" data-select-item="${idx}" role="button" tabindex="0">
+              <span>#${idx + 1} · ${escapeHtml(shortTitle.slice(0, 22))}</span>
+              ${
+                state.items.length > 1
+                  ? `<button type="button" class="item-tab-remove" data-remove-item="${idx}" title="Remove piece" aria-label="Remove piece ${idx + 1}">×</button>`
+                  : ''
+              }
+            </div>
+          `;
+        })
+        .join('')}
+      <button type="button" class="btn btn-outline-gold btn-sm" data-add-item="1">+ Add Another Piece</button>
+    </div>
+  `;
+}
+
+function renderInsightsHtml(insights) {
+  if (!insights || !insights.length) return '';
+  return `
+    <div class="insight-stack">
+      ${insights
+        .map((ins) => {
+          const cls =
+            ins.kind === 'conflict'
+              ? 'is-conflict'
+              : ins.kind === 'warn'
+                ? 'is-warn'
+                : ins.kind === 'info'
+                  ? 'is-info'
+                  : '';
+          return `
+            <div class="insight-box ${cls}">
+              <div class="insight-title">
+                <span>${escapeHtml(ins.title)}</span>
+                <span style="font-family:var(--font-mono); font-size:0.66rem; opacity:0.85;">${escapeHtml(ins.badge || '')}</span>
+              </div>
+              <p>${escapeHtml(ins.body)}</p>
+            </div>
+          `;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
+function renderLabFields(item, data, isTrade) {
+  const labs = (data.labs.labs || []).map((l) => ({
+    value: l.code,
+    label: isTrade ? l.trade_label : l.retail_label,
+  }));
+  const selectedLab = (data.labs.labs || []).find((l) => l.code === item.laboratory);
+  return `
+    <div class="field">
+      <label>Gemological Laboratory</label>
+      <select class="select" data-bind="item.laboratory">
+        ${renderSelectOptions(labs, item.laboratory, 'Select laboratory (or None)…')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Report Number</label>
+      <input
+        type="text"
+        class="input"
+        data-bind="item.reportNumber"
+        value="${escapeHtml(item.reportNumber)}"
+        placeholder="${escapeHtml(selectedLab?.reportNumberHint || 'e.g., 2141438171 or GRS2024-081234')}"
+      />
+    </div>
+  `;
+}
+
+function renderGemstoneSelector(item, data, isTrade) {
+  const tiers = ['Big Three', 'Collector & Rare', 'Fine Colored Stones', 'Classic & Ornamental', 'Organic'];
+  const groupsHtml = tiers
+    .map((tier) => {
+      const subset = (data.gemstones.gemstones || []).filter((g) => g.tier === tier);
+      if (!subset.length) return '';
+      return `
+        <optgroup label="${escapeHtml(tier)}">
+          ${subset
+            .map((g) => {
+              const label = isTrade ? g.trade_label : g.retail_label;
+              return `<option value="${escapeHtml(label)}" ${item.speciesOrVariety === label ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+            })
+            .join('')}
+        </optgroup>
+      `;
+    })
+    .join('');
+
+  return `
+    <select class="select" data-bind="item.speciesOrVariety">
+      <option value="">Select gemstone species / variety…</option>
+      ${groupsHtml}
+      <option value="Other" ${item.speciesOrVariety === 'Other' ? 'selected' : ''}>Other / Unsure</option>
+    </select>
+  `;
+}
+
+function getOriginsForSelectedGem(item, data) {
+  const sp = (item.speciesOrVariety || '').toLowerCase();
+  if (!sp) return [];
+  const found = (data.gemstones.gemstones || []).find(
+    (g) => g.retail_label.toLowerCase() === sp || g.trade_label.toLowerCase() === sp
+  );
+  return found?.classicOrigins || [];
+}
+
+function renderDispatchPanel(state, { submitLabel = 'Submit Digital Case Dossier' } = {}) {
+  return `
+    <div class="dispatch-panel">
+      <h3>Deliver Your Digital Case Dossier</h3>
+      <p>
+        <strong>Direct Web Submit</strong> relays your structured dossier${
+          state.attachments.length ? ` and ${state.attachments.length} attachment(s)` : ''
+        } privately to Rayan Gems Inc. You may also dispatch directly via WhatsApp or copy the formatted text.
+      </p>
+
+      <!-- Honeypot field for spam protection (never visible to humans) -->
+      <div class="sr-only" aria-hidden="true">
+        <label>Leave this field blank</label>
+        <input type="text" tabindex="-1" autocomplete="off" data-bind="hpWebsite" value="${escapeHtml(state.hpWebsite)}" />
+      </div>
+
+      <div class="dispatch-buttons">
+        <button type="button" class="btn btn-primary" data-action="submit-web" id="btnWebSubmit">
+          ${escapeHtml(submitLabel)}
+        </button>
+        <button type="button" class="btn btn-wa" data-action="dispatch-wa">
+          Send via WhatsApp
+        </button>
+        <button type="button" class="btn" data-action="copy-dossier">
+          Copy Dossier
+        </button>
+        <button type="button" class="btn" data-action="print-dossier">
+          Print / Save PDF
+        </button>
+      </div>
+
+      ${
+        state.submissionWarning
+          ? `<div class="fallback-box">
+              <strong>Direct Relay Unavailable — Zero-Loss Handoff Ready</strong>
+              <div>${escapeHtml(state.submissionWarning)}</div>
+              <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.65rem;">
+                <button type="button" class="btn btn-wa btn-sm" data-action="dispatch-wa">Open Tagged WhatsApp</button>
+                <button type="button" class="btn btn-outline-gold btn-sm" data-action="dispatch-mailto">Open Pre-Filled Email</button>
+                <button type="button" class="btn btn-sm" data-action="copy-dossier">Copy Formatted Dossier</button>
+              </div>
+            </div>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+/* ---------- Individual Mode Renderers ---------- */
+
+function renderRetailBuyStep(stepId, state, data) {
+  const item = state.items[0];
+  const cat = item.category;
+  const isDiamond = cat === 'Natural Diamond' || cat === 'Fancy Color Diamond';
+  const isFancy = cat === 'Fancy Color Diamond';
+  const isColored = cat === 'Colored Gemstone';
+  const isPearl = cat === 'Pearls';
+
+  if (stepId === 'category') {
+    return `
+      <h2 class="step-heading">What are you looking to acquire?</h2>
+      <p class="step-subcopy">Select a primary category. We will tailor the next questions to the exact gemological criteria that matter most.</p>
+      ${renderChoiceCards('item.category', RETAIL_CATEGORIES, item.category)}
+    `;
+  }
+
+  if (stepId === 'specs') {
+    const shapes = data.gemstones.diamond.shapes.map((s) => ({ value: s.retail_label, label: s.retail_label }));
+    const colorGroups = [
+      ...data.gemstones.diamond.colorGroups.map((c) => ({ value: c.retail_label, label: c.retail_label })),
+      { value: 'Guide me on best value', label: 'Guide me on best value' },
+    ];
+    const clarityOpts = [
+      ...data.gemstones.diamond.clarityGrades.map((c) => ({ value: c.retail_label, label: c.retail_label })),
+      { value: 'Eye-clean / Guide me', label: 'Eye-clean / Guide me on best value' },
+    ];
+    const treatments = getTreatmentOptionsForItem(item, data).map((t) => ({ value: t.id, label: t.retail_label }));
+    const origins = getOriginsForSelectedGem(item, data);
+    const metals = data.gemstones.metals.map((m) => ({ value: m.retail_label, label: m.retail_label }));
+    const periods = data.gemstones.periods.map((p) => ({ value: `${p.name} (${p.dateDisplay})`, label: `${p.name} (${p.dateDisplay})` }));
+    const houses = data.gemstones.signedHouses.map((h) => ({ value: h.name, label: h.name }));
+
+    return `
+      <h2 class="step-heading">Refine Your Preferences</h2>
+      <p class="step-subcopy">Share as much or as little as you know—selecting "Guide me" is always welcome.</p>
+      <div class="form-grid">
+        ${
+          isDiamond
+            ? `
+              <div class="field">
+                <label>Preferred Shape / Cut</label>
+                <select class="select" data-bind="item.shapeOrCut">
+                  ${renderSelectOptions(shapes, item.shapeOrCut, 'Select shape or open…')}
+                </select>
+              </div>
+              <div class="field">
+                <label>Target Carat Weight / Range</label>
+                <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., 2.50 – 3.20 ct" />
+              </div>
+              ${
+                isFancy
+                  ? `
+                    <div class="field">
+                      <label>Fancy Color Intensity (GIA Scale)</label>
+                      <select class="select" data-bind="item.fancyIntensity">
+                        ${renderSelectOptions(
+                          data.gemstones.diamond.fancy.intensities.map((x) => ({ value: x.retail_label, label: x.retail_label })),
+                          item.fancyIntensity,
+                          'Select intensity…'
+                        )}
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label>Primary Hue</label>
+                      <select class="select" data-bind="item.fancyHue">
+                        ${renderSelectOptions(data.gemstones.diamond.fancy.hues, item.fancyHue, 'Select hue…')}
+                      </select>
+                    </div>
+                  `
+                  : `
+                    <div class="field">
+                      <label>Color Preference</label>
+                      <select class="select" data-bind="item.color">
+                        ${renderSelectOptions(colorGroups, item.color, 'Select color range…')}
+                      </select>
+                    </div>
+                  `
+              }
+              <div class="field">
+                <label>Clarity Preference</label>
+                <select class="select" data-bind="item.clarity">
+                  ${renderSelectOptions(clarityOpts, item.clarity, 'Select clarity…')}
+                </select>
+              </div>
+              <div class="field">
+                <label>Origin Preference</label>
+                <select class="select" data-bind="item.naturalOrLab">
+                  ${renderSelectOptions(
+                    ['Strictly Natural Mined Diamond', 'Open to Natural vs. Lab-Grown Guidance', 'Laboratory-Grown Diamond'],
+                    item.naturalOrLab,
+                    'Select preference…'
+                  )}
+                </select>
+              </div>
+              <div class="field">
+                <label>Setting / Metal Preference (Optional)</label>
+                <select class="select" data-bind="item.metal">
+                  ${renderSelectOptions(metals, item.metal, 'Loose stone or select metal…')}
+                </select>
+              </div>
+            `
+            : isColored
+              ? `
+                <div class="field">
+                  <label>Gemstone Species / Variety</label>
+                  ${renderGemstoneSelector(item, data, false)}
+                </div>
+                ${
+                  item.speciesOrVariety === 'Other'
+                    ? `<div class="field"><label>Specify Gemstone</label><input type="text" class="input" data-bind="item.speciesOther" value="${escapeHtml(item.speciesOther)}" placeholder="Enter stone name…" /></div>`
+                    : ''
+                }
+                <div class="field">
+                  <label>Target Carat / Size</label>
+                  <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., 3–5 ct or 10×8 mm" />
+                </div>
+                <div class="field">
+                  <label>Origin Preference</label>
+                  <input type="text" class="input" list="originSuggestions" data-bind="item.originPreferenceOrClaim" value="${escapeHtml(item.originPreferenceOrClaim)}" placeholder="${escapeHtml(origins.slice(0, 3).join(', ') || 'e.g., Colombia, Burma, Kashmir, Open')}" />
+                  <datalist id="originSuggestions">
+                    ${origins.map((o) => `<option value="${escapeHtml(o)}"></option>`).join('')}
+                    <option value="No origin preference — prioritize color & beauty"></option>
+                  </datalist>
+                </div>
+                <div class="field">
+                  <label>Treatment Tolerance</label>
+                  <select class="select" data-bind="item.treatmentStatus">
+                    ${renderSelectOptions(treatments, item.treatmentStatus, 'Select treatment tolerance…')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Shape / Setting Preference</label>
+                  <input type="text" class="input" data-bind="item.shapeOrCut" value="${escapeHtml(item.shapeOrCut)}" placeholder="e.g., Cushion, Emerald Cut, Ring mounting" />
+                </div>
+              `
+              : isPearl
+                ? `
+                  <div class="field">
+                    <label>Pearl Type</label>
+                    <select class="select" data-bind="item.speciesOrVariety">
+                      ${renderSelectOptions(
+                        ['Natural Saltwater Pearl (Rare)', 'South Sea Cultured (White / Golden)', 'Tahitian Black Cultured', 'Akoya Cultured', 'Conch / Melo Pearl', 'Guide me'],
+                        item.speciesOrVariety,
+                        'Select pearl type…'
+                      )}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Item Style / Strand Length</label>
+                    <input type="text" class="input" data-bind="item.itemType" value="${escapeHtml(item.itemType)}" placeholder="e.g., 18-inch necklace, stud earrings, ring" />
+                  </div>
+                  <div class="field span-2">
+                    <label>Treatment &amp; Color Preference</label>
+                    <select class="select" data-bind="item.treatmentStatus">
+                      ${renderSelectOptions(treatments, item.treatmentStatus, 'Select preference…')}
+                    </select>
+                  </div>
+                `
+                : `
+                  <div class="field">
+                    <label>Item Type</label>
+                    ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false)}
+                  </div>
+                  <div class="field">
+                    <label>Designer / Maison / Watchmaker (Optional)</label>
+                    <input type="text" class="input" list="houseSuggestions" data-bind="item.signedHouse" value="${escapeHtml(item.signedHouse)}" placeholder="e.g., Cartier, Van Cleef & Arpels, Patek Philippe" />
+                    <datalist id="houseSuggestions">
+                      ${houses.map((h) => `<option value="${escapeHtml(h.label)}"></option>`).join('')}
+                      <option value="Patek Philippe"></option>
+                      <option value="Rolex"></option>
+                      <option value="Audemars Piguet"></option>
+                    </datalist>
+                  </div>
+                  <div class="field">
+                    <label>Era / Style</label>
+                    <select class="select" data-bind="item.eraOrPeriod">
+                      ${renderSelectOptions(periods, item.eraOrPeriod, 'Any era or select period…')}
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label>Metal Preference</label>
+                    <select class="select" data-bind="item.metal">
+                      ${renderSelectOptions(metals, item.metal, 'Select metal…')}
+                    </select>
+                  </div>
+                `
+        }
+      </div>
+      ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
+    `;
+  }
+
+  if (stepId === 'budget') {
+    return `
+      <h2 class="step-heading">Budget, Occasion &amp; Timeline</h2>
+      <p class="step-subcopy">Sharing a comfortable range lets Rayan Gems curate genuinely aligned stones or pieces without noise.</p>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Target Budget Range</label>
+          ${renderChoiceCards(
+            'commercial.budgetOrTarget',
+            ['Under $5,000', '$5,000 – $15,000', '$15,000 – $40,000', '$40,000 – $100,000', '$100,000+', 'Flexible — Seeking Value Guidance'],
+            state.commercial.budgetOrTarget,
+            { compact: true }
+          )}
+        </div>
+        <div class="field">
+          <label>Occasion / Goal</label>
+          <select class="select" data-bind="commercial.occasionOrGoal">
+            ${renderSelectOptions(
+              ['Engagement / Milestone', 'Personal Wear', 'Heirloom / Legacy Acquisition', 'Collector / Investment Focus', 'Gift', 'Other'],
+              state.commercial.occasionOrGoal,
+              'Select goal…'
+            )}
+          </select>
+        </div>
+        <div class="field">
+          <label>Desired Timeframe</label>
+          <select class="select" data-bind="commercial.timelineOrUrgency">
+            ${renderSelectOptions(
+              ['Immediate (Within 2 weeks)', '1 – 2 Months', '3 – 6 Months', 'No Rush — Waiting for the Right Piece'],
+              state.commercial.timelineOrUrgency,
+              'Select timeframe…'
+            )}
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
+  if (stepId === 'media') {
+    return `
+      <h2 class="step-heading">Inspiration &amp; Personal Notes</h2>
+      <p class="step-subcopy">Attach reference images, sketches, or paste links to styles you admire—completely optional.</p>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Reference Links (Optional)</label>
+          <input type="text" class="input" data-bind="commercial.inspirationLinks" value="${escapeHtml(state.commercial.inspirationLinks)}" placeholder="Paste URLs to auction lots, settings, or styles…" />
+        </div>
+        <div class="field span-2">
+          <label>Notes for Rayan Gems</label>
+          <textarea class="textarea" data-bind="item.notes" placeholder="Any must-haves, ring size, wearability needs, or questions…">${escapeHtml(item.notes)}</textarea>
+        </div>
+        ${renderUploaderHtml(state, { label: 'Inspiration Photos (Optional)' })}
+      </div>
+      ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
+    `;
+  }
+
+  // Contact & Dispatch
+  return `
+    <h2 class="step-heading">Private Contact &amp; Delivery</h2>
+    <p class="step-subcopy">Your details are handled confidentially by Rayan Gems Inc. and are never shared with third parties.</p>
+    <div class="form-grid">
+      <div class="field">
+        <label>Your Name <span class="req-star">*</span></label>
+        <input type="text" class="input" data-bind="client.fullName" value="${escapeHtml(state.client.fullName)}" placeholder="Full name" required />
+      </div>
+      <div class="field">
+        <label>Email Address <span class="req-star">*</span></label>
+        <input type="email" class="input" data-bind="client.email" value="${escapeHtml(state.client.email)}" placeholder="name@example.com" required />
+      </div>
+      <div class="field">
+        <label>Mobile # (Optional)</label>
+        <input type="tel" class="input" data-bind="client.mobile" value="${escapeHtml(state.client.mobile)}" placeholder="+1 (___) ___-____" />
+      </div>
+      <div class="field">
+        <label>Preferred Reply Channel</label>
+        <select class="select" data-bind="client.preferredChannel">
+          ${renderSelectOptions(['Email', 'WhatsApp', 'Phone'], state.client.preferredChannel, 'Select…')}
+        </select>
+      </div>
+    </div>
+    ${renderDispatchPanel(state, { submitLabel: 'Submit Private Acquisition Dossier' })}
+  `;
+}
+
+function renderRetailSellStep(stepId, state, data) {
+  const isEstate = state.mode === 'estate';
+  const item = state.items[state.activeItemIndex] || state.items[0];
+  const metals = data.gemstones.metals.map((m) => ({ value: m.retail_label, label: m.retail_label }));
+  const periods = data.gemstones.periods.map((p) => ({ value: `${p.name} (${p.dateDisplay})`, label: `${p.name} (${p.dateDisplay})` }));
+  const treatments = getTreatmentOptionsForItem(item, data).map((t) => ({ value: t.id, label: t.retail_label }));
+
+  if (stepId === 'submission') {
+    return `
+      <h2 class="step-heading">${isEstate ? 'Inherited &amp; Estate Collection Scope' : 'What Are You Considering Selling or Consigning?'}</h2>
+      <p class="step-subcopy">${
+        isEstate
+          ? 'We work discreetly with families, executors, and estate attorneys to organize, triage, and advise on inherited collections without pressure.'
+          : 'Whether a single signed jewel or a family collection, we outline objective paths: private sale, consignment, re-certification, or auction placement.'
+      }</p>
+      ${renderChoiceCards(
+        'commercial.submissionType',
+        [
+          { value: 'Single Piece', sub: 'One diamond, gemstone, jewel, or timepiece' },
+          { value: 'Multiple Pieces', sub: 'Several pieces from a personal collection' },
+          { value: 'Inherited / Estate Collection', sub: 'Family estate, probate, or fiduciary advisory' },
+        ],
+        state.commercial.submissionType
+      )}
+    `;
+  }
+
+  if (stepId === 'item') {
+    return `
+      <h2 class="step-heading">Item Details &amp; Hallmarks</h2>
+      <p class="step-subcopy">Add one or multiple pieces into this Case Dossier. If you see tiny numbers or signatures inside the metal, tap <strong>Decode Stamp / House</strong>.</p>
+      ${renderMultiItemBar(state)}
+      <div class="form-grid">
+        <div class="field">
+          <label>Primary Category</label>
+          <select class="select" data-bind="item.category">
+            ${renderSelectOptions(RETAIL_CATEGORIES.map((c) => c.value), item.category, 'Select category…')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Type of Item</label>
+          ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', true)}
+        </div>
+        <div class="field">
+          <label>Main Stone (If Applicable)</label>
+          ${renderGemstoneSelector(item, data, false)}
+        </div>
+        <div class="field">
+          <label>Approx. Carat / Weight (If Known)</label>
+          <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., ~2.5 ct center or 18.4 g total" />
+        </div>
+        <div class="field">
+          <label>Metal</label>
+          <select class="select" data-bind="item.metal">
+            ${renderSelectOptions(metals, item.metal, 'Select metal or unsure…')}
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-label-row">
+            <label>Hallmarks / Signed Brand</label>
+            <button type="button" class="btn btn-outline-gold btn-sm" data-open-decoder="stamps" style="padding:0.2rem 0.55rem; font-size:0.72rem;">Decode Stamp / House</button>
+          </div>
+          <input type="text" class="input" data-bind="item.hallmarks" value="${escapeHtml(item.hallmarks)}" placeholder="e.g., 750, PT950, Cartier, or Unmarked" />
+        </div>
+        <div class="field">
+          <label>Approximate Era / Provenance</label>
+          <select class="select" data-bind="item.eraOrPeriod">
+            ${renderSelectOptions(periods, item.eraOrPeriod, 'Select approximate era or unsure…')}
+          </select>
+        </div>
+        <div class="field">
+          <label>Known Treatment / Origin Status</label>
+          <select class="select" data-bind="item.treatmentStatus">
+            ${renderSelectOptions(treatments, item.treatmentStatus, 'Select if known…')}
+          </select>
+        </div>
+        <div class="field span-2">
+          <label>Additional Item Notes / History</label>
+          <textarea class="textarea" data-bind="item.notes" placeholder="Mention family history, damage, missing stones, or prior receipts…">${escapeHtml(item.notes)}</textarea>
+        </div>
+      </div>
+      ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
+    `;
+  }
+
+  if (stepId === 'certs') {
+    return `
+      <h2 class="step-heading">Certificates &amp; Documentation</h2>
+      <p class="step-subcopy">Lab certificates and original signed boxes materially affect strategy and realization. If you have no paperwork, simply select "No Lab Report".</p>
+      ${renderMultiItemBar(state)}
+      <div class="form-grid">
+        ${renderLabFields(item, data, false)}
+        <div class="field span-2">
+          <label>Original Box, Receipts, or Prior Appraisals</label>
+          <input type="text" class="input" data-bind="item.originalBoxPapers" value="${escapeHtml(item.originalBoxPapers)}" placeholder="e.g., Original Cartier red box, 1984 purchase receipt, older appraisal…" />
+        </div>
+      </div>
+      ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
+    `;
+  }
+
+  if (stepId === 'goal') {
+    return `
+      <h2 class="step-heading">Selling Goal &amp; Timeframe</h2>
+      <p class="step-subcopy">Tell us what outcome matters most so we can recommend the cleanest commercial path.</p>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Primary Objective</label>
+          ${renderChoiceCards(
+            'commercial.sellingGoal',
+            [
+              { value: 'Best overall value (open to auction / consignment)', sub: 'Maximize net realization over a thoughtful horizon' },
+              { value: 'Fast direct sale', sub: 'Clean, discreet, immediate liquidity' },
+              { value: 'Unsure — need expert strategy', sub: 'Compare direct, private placement, and auction options' },
+              { value: 'Second opinion only', sub: 'Objective review before deciding next steps' },
+            ],
+            state.commercial.sellingGoal
+          )}
+        </div>
+        <div class="field span-2">
+          <label>Target Timeline</label>
+          <select class="select" data-bind="commercial.timelineOrUrgency">
+            ${renderSelectOptions(
+              ['Immediate (Within 2 weeks)', '1 – 2 Months', '3 – 6 Months', 'No Rush / Exploratory'],
+              state.commercial.timelineOrUrgency,
+              'Select timeframe…'
+            )}
+          </select>
+        </div>
+      </div>
+    `;
+  }
+
+  if (stepId === 'media') {
+    return `
+      <h2 class="step-heading">Photos &amp; Lab Paperwork</h2>
+      <p class="step-subcopy">Clear window-daylight photos and report scans help Rayan Gems prepare an informed initial consultation. You may also send photos via WhatsApp after submitting.</p>
+      <div class="form-grid">
+        ${renderUploaderHtml(state, { label: 'Daylight Photos, Hallmarks & Lab Reports (Optional)' })}
+      </div>
+    `;
+  }
+
+  return `
+    <h2 class="step-heading">Confidential Contact &amp; Dispatch</h2>
+    <p class="step-subcopy">All private and estate files are handled directly by Rayan Gems Inc. under strict discretion.</p>
+    <div class="form-grid">
+      <div class="field">
+        <label>Full Name <span class="req-star">*</span></label>
+        <input type="text" class="input" data-bind="client.fullName" value="${escapeHtml(state.client.fullName)}" placeholder="Full name" required />
+      </div>
+      <div class="field">
+        <label>Your Role</label>
+        <select class="select" data-bind="client.role">
+          ${renderSelectOptions(['Owner', 'Family Member', 'Estate Attorney', 'Executor / Trustee', 'Family Office Advisor'], state.client.role, 'Select role…')}
+        </select>
+      </div>
+      <div class="field">
+        <label>Email Address <span class="req-star">*</span></label>
+        <input type="email" class="input" data-bind="client.email" value="${escapeHtml(state.client.email)}" placeholder="name@example.com" required />
+      </div>
+      <div class="field">
+        <label>Mobile # (with country code)</label>
+        <input type="tel" class="input" data-bind="client.mobile" value="${escapeHtml(state.client.mobile)}" placeholder="+1 (___) ___-____" />
+      </div>
+    </div>
+    ${renderDispatchPanel(state, {
+      submitLabel: isEstate ? 'Submit Estate Advisory Dossier' : 'Submit Private Sale Dossier',
+    })}
+  `;
+}
+
+function renderTradeSpecsFields(state, data) {
+  const isBuy = state.mode === 'trade-buy';
+  const item = state.items[state.activeItemIndex] || state.items[0];
+  const shapes = data.gemstones.diamond.shapes.map((s) => ({ value: s.trade_label, label: `${s.trade_label} — ${s.retail_label}` }));
+  const treatments = getTreatmentOptionsForItem(item, data).map((t) => ({ value: t.id, label: t.trade_label }));
+
+  return `
+    ${renderMultiItemBar(state)}
+    <div class="form-grid">
+      <div class="field">
+        <label>Category</label>
+        <select class="select" data-bind="item.category">
+          ${renderSelectOptions(
+            ['Natural Diamond', 'Fancy Color Diamond', 'Colored Gemstone', 'Signed / Estate Jewelry', 'Diamond / Gem Parcel', 'Natural / Cultured Pearls', 'Watch'],
+            item.category,
+            'Select category…'
+          )}
+        </select>
+      </div>
+      <div class="field">
+        <label>Species / Variety (if Colored)</label>
+        ${renderGemstoneSelector(item, data, true)}
+      </div>
+      <div class="field">
+        <label>Shape / Cut</label>
+        <select class="select" data-bind="item.shapeOrCut">
+          ${renderSelectOptions(shapes, item.shapeOrCut, 'Select shape…')}
+        </select>
+      </div>
+      <div class="field">
+        <label>${isBuy ? 'Exact Carat / Dimensions' : 'Total Weight / Piece Count'}</label>
+        <input type="text" class="input" data-bind="${isBuy ? 'item.caratOrDimensions' : 'item.pieceCountOrGrossWeight'}" value="${escapeHtml(isBuy ? item.caratOrDimensions : item.pieceCountOrGrossWeight)}" placeholder="${isBuy ? 'e.g., 3.00–3.50 ct, L/W 1.40+' : 'e.g., 14.20 ct / 8 pcs or 4.18 ct single'}" />
+      </div>
+      <div class="field">
+        <label>Color / Fancy Call</label>
+        <input type="text" class="input" data-bind="item.color" value="${escapeHtml(item.color)}" placeholder="e.g., D–F, FIY, Pigeon's Blood, Royal Blue" />
+      </div>
+      <div class="field">
+        <label>Clarity / Cut / Fluor</label>
+        <input type="text" class="input" data-bind="item.clarity" value="${escapeHtml(item.clarity)}" placeholder="e.g., VVS2–VS1, 3EX, None–Faint, No BGM" />
+      </div>
+      ${renderLabFields(item, data, true)}
+      <div class="field">
+        <label>${isBuy ? 'Treatment Restrictions' : 'Treatment / Disclosure Status'}</label>
+        <select class="select" data-bind="item.treatmentStatus">
+          ${renderSelectOptions(treatments, item.treatmentStatus, 'Select treatment stance…')}
+        </select>
+      </div>
+      <div class="field">
+        <label>Origin / Signature (If Relevant)</label>
+        <input type="text" class="input" data-bind="item.originPreferenceOrClaim" value="${escapeHtml(item.originPreferenceOrClaim)}" placeholder="e.g., Burma, Colombia, Kashmir, Cartier" />
+      </div>
+      <div class="field span-2">
+        <label>Trade Notes / BGM / Proportions</label>
+        <textarea class="textarea" data-bind="item.notes" placeholder="Table/depth tolerances, laser inscription, eye-clean notes, parcel breakdown…">${escapeHtml(item.notes)}</textarea>
+      </div>
+    </div>
+    ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
+  `;
+}
+
+function renderDealerContactFields(state) {
+  return `
+    <div class="form-grid">
+      <div class="field">
+        <label>Contact Name <span class="req-star">*</span></label>
+        <input type="text" class="input" data-bind="client.fullName" value="${escapeHtml(state.client.fullName)}" placeholder="Your name" required />
+      </div>
+      <div class="field">
+        <label>Company Name <span class="req-star">*</span></label>
+        <input type="text" class="input" data-bind="client.company" value="${escapeHtml(state.client.company)}" placeholder="Firm / Trading entity" required />
+      </div>
+      <div class="field">
+        <label>Trade Affiliation</label>
+        <select class="select" data-bind="client.tradeAffiliation">
+          ${renderSelectOptions(TRADE_AFFILIATIONS, state.client.tradeAffiliation, 'Select affiliation…')}
+        </select>
+      </div>
+      <div class="field">
+        <label>Email <span class="req-star">*</span></label>
+        <input type="email" class="input" data-bind="client.email" value="${escapeHtml(state.client.email)}" placeholder="desk@company.com" required />
+      </div>
+      <div class="field span-2">
+        <label>Mobile / WhatsApp #</label>
+        <input type="tel" class="input" data-bind="client.mobile" value="${escapeHtml(state.client.mobile)}" placeholder="+1 (___) ___-____" />
+      </div>
+    </div>
+  `;
+}
+
+function renderTradeRapidSheet(state, data) {
+  const isBuy = state.mode === 'trade-buy';
+  return `
+    <h2 class="step-heading">${isBuy ? '47th St Rapid RFQ &amp; Memo Sheet' : '47th St Rapid Trade Offer Sheet'}</h2>
+    <p class="step-subcopy">Single-screen B2B desk entry. Paste a raw RapNet / WhatsApp spec or fill structured fields directly.</p>
+
+    <div class="rapid-section">
+      <h3 class="rapid-section-title">1 · Quick Spec Paste (Optional) &amp; ${isBuy ? 'Request' : 'Offer'} Type</h3>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Paste Trade Blurb / Wanted Line (Optional)</label>
+          <textarea class="textarea" style="min-height:66px;" data-bind="commercial.rapidPasteText" placeholder="${
+            isBuy
+              ? 'e.g., Need 3.00–3.30ct OV D-F VVS2-VS1 GIA EX/EX None, no BGM, -36% Rap, 48h memo 47th St'
+              : 'e.g., Offering 5.12ct Unheated Burma Ruby GRS Pigeon Blood, asking $XXk/ct, private matching only'
+          }">${escapeHtml(state.commercial.rapidPasteText)}</textarea>
+        </div>
+        <div class="field span-2">
+          ${
+            isBuy
+              ? renderChoiceCards(
+                  'commercial.requestType',
+                  ['Direct Purchase / RFQ', 'Memo / Consignment Inquiry', 'Client Wanted List'],
+                  state.commercial.requestType,
+                  { compact: true }
+                )
+              : renderChoiceCards(
+                  'commercial.offerType',
+                  ['Single Important Piece', 'Diamond / Gemstone Parcel', 'Complete Estate / Store Inventory', 'Confidential Brokerage Request'],
+                  state.commercial.offerType,
+                  { compact: true }
+                )
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="rapid-section">
+      <h3 class="rapid-section-title">2 · Technical Specifications</h3>
+      ${renderTradeSpecsFields(state, data)}
+    </div>
+
+    <div class="rapid-section">
+      <h3 class="rapid-section-title">3 · Commercial Terms ${!isBuy ? '&amp; Lists' : ''}</h3>
+      <div class="form-grid">
+        ${
+          isBuy
+            ? `
+              <div class="field">
+                <label>Target Price / Rap % or Ceiling</label>
+                <input type="text" class="input" data-bind="commercial.budgetOrTarget" value="${escapeHtml(state.commercial.budgetOrTarget)}" placeholder="e.g., -35% Rap or $18,000/ct max" />
+              </div>
+              <div class="field">
+                <label>Urgency / Deadline</label>
+                <input type="text" class="input" data-bind="commercial.timelineOrUrgency" value="${escapeHtml(state.commercial.timelineOrUrgency)}" placeholder="e.g., Today 4pm, 48 hours, This week" />
+              </div>
+              <div class="field span-2">
+                <label>Logistics / Pickup</label>
+                <select class="select" data-bind="commercial.logistics">
+                  ${renderSelectOptions(['NYC 47th St Counter Pickup', 'Armored (Malca-Amit / Ferrari / Brinks)', 'FedEx Insured Priority', 'TBD'], state.commercial.logistics, 'Select logistics…')}
+                </select>
+              </div>
+            `
+            : `
+              <div class="field">
+                <label>Asking Price / Terms</label>
+                <input type="text" class="input" data-bind="commercial.askingTerms" value="${escapeHtml(state.commercial.askingTerms)}" placeholder="e.g., $42,000 net / -30% Rap / Wire" />
+              </div>
+              <div class="field">
+                <label>Memo Availability</label>
+                <select class="select" data-bind="commercial.memoAvailable">
+                  ${renderSelectOptions(['Yes — Trade Memo Available', 'No — Outright Sale Only', 'Conditional (Verified DDC/WFDB Only)'], state.commercial.memoAvailable, 'Select…')}
+                </select>
+              </div>
+              <div class="field span-2">
+                <label class="checkbox-row">
+                  <input type="checkbox" data-bind-check="commercial.confidentialPrivateMatch" ${state.commercial.confidentialPrivateMatch ? 'checked' : ''} />
+                  <span>
+                    <strong>Confidentiality Flag: Do not list publicly — private matching only</strong>
+                    <small>Keeps this piece strictly off public channels and limited to vetted buyer mandates.</small>
+                  </span>
+                </label>
+              </div>
+              ${renderUploaderHtml(state, { label: 'Parcel List (PDF/Image) or Stone Photos (Optional)' })}
+            `
+        }
+      </div>
+    </div>
+
+    <div class="rapid-section">
+      <h3 class="rapid-section-title">4 · Dealer Verification &amp; Dispatch</h3>
+      ${renderDealerContactFields(state)}
+      ${renderDispatchPanel(state, { submitLabel: isBuy ? 'Submit Trade RFQ Dossier' : 'Submit Trade Offer Dossier' })}
+    </div>
+  `;
+}
+
+function renderTradeBuyStep(stepId, state, data) {
+  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data);
+
+  if (stepId === 'request') {
+    return `
+      <h2 class="step-heading">Trade Inquiry Type</h2>
+      <p class="step-subcopy">Select your B2B workflow. You can switch to the single-page <strong>47th St Rapid Sheet</strong> anytime above.</p>
+      ${renderChoiceCards(
+        'commercial.requestType',
+        [
+          { value: 'Direct Purchase / RFQ', sub: 'Immediate sourcing for firm trade purchase' },
+          { value: 'Memo / Consignment Inquiry', sub: 'Trade memo request for client presentation' },
+          { value: 'Client Wanted List', sub: 'Standing specification mandate for active search' },
+        ],
+        state.commercial.requestType
+      )}
+    `;
+  }
+  if (stepId === 'specs') {
+    return `
+      <h2 class="step-heading">Technical Specifications</h2>
+      <p class="step-subcopy">Enter exact grading, lab, and treatment requirements. Add multiple lines for multi-stone RFQs.</p>
+      ${renderTradeSpecsFields(state, data)}
+    `;
+  }
+  if (stepId === 'terms') {
+    return `
+      <h2 class="step-heading">Commercial Terms &amp; Logistics</h2>
+      <p class="step-subcopy">Define pricing ceiling, urgency, and NYC / armored delivery preference.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Target Price / Rap % or Ceiling</label>
+          <input type="text" class="input" data-bind="commercial.budgetOrTarget" value="${escapeHtml(state.commercial.budgetOrTarget)}" placeholder="e.g., -35% Rap, $14k/ct, or $85k max" />
+        </div>
+        <div class="field">
+          <label>Urgency / Deadline</label>
+          <input type="text" class="input" data-bind="commercial.timelineOrUrgency" value="${escapeHtml(state.commercial.timelineOrUrgency)}" placeholder="e.g., Needed by Thursday 3pm" />
+        </div>
+        <div class="field span-2">
+          <label>Shipping / Pickup Preference</label>
+          ${renderChoiceCards(
+            'commercial.logistics',
+            ['NYC 47th St Counter Pickup', 'Armored (Malca-Amit / Ferrari / Brinks)', 'FedEx Insured Priority', 'TBD'],
+            state.commercial.logistics,
+            { compact: true }
+          )}
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <h2 class="step-heading">Dealer Verification &amp; Dispatch</h2>
+    <p class="step-subcopy">Trade credentials enable direct wholesale response and memo review.</p>
+    ${renderDealerContactFields(state)}
+    ${renderDispatchPanel(state, { submitLabel: 'Submit Trade RFQ Dossier' })}
+  `;
+}
+
+function renderTradeSellStep(stepId, state, data) {
+  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data);
+
+  if (stepId === 'offer') {
+    return `
+      <h2 class="step-heading">Merchandise Offer Type</h2>
+      <p class="step-subcopy">Direct B2B offering or discreet off-market brokerage through Rayan Gems Inc.</p>
+      ${renderChoiceCards(
+        'commercial.offerType',
+        [
+          { value: 'Single Important Piece', sub: 'Important loose stone, signed jewel, or watch' },
+          { value: 'Diamond / Gemstone Parcel', sub: 'Matched layouts, melee, or calibrated lots' },
+          { value: 'Complete Estate / Store Inventory', sub: 'Bulk estate lot or store liquidation' },
+          { value: 'Confidential Brokerage Request', sub: 'Discreet placement with vetted buyers only' },
+        ],
+        state.commercial.offerType
+      )}
+    `;
+  }
+  if (stepId === 'specs') {
+    return `
+      <h2 class="step-heading">Merchandise Specifications</h2>
+      <p class="step-subcopy">Provide exact weights, lab reports, treatment disclosures, and notable signatures or origins.</p>
+      ${renderTradeSpecsFields(state, data)}
+    `;
+  }
+  if (stepId === 'terms') {
+    return `
+      <h2 class="step-heading">Asking Terms &amp; Confidentiality</h2>
+      <p class="step-subcopy">Specify net asking terms, memo status, and whether this offer must remain strictly off-market.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>Asking Price / Terms</label>
+          <input type="text" class="input" data-bind="commercial.askingTerms" value="${escapeHtml(state.commercial.askingTerms)}" placeholder="e.g., $48,000 net wire / -30% Rap" />
+        </div>
+        <div class="field">
+          <label>Memo Availability</label>
+          <select class="select" data-bind="commercial.memoAvailable">
+            ${renderSelectOptions(['Yes', 'No', 'Conditional (DDC / WFDB Only)'], state.commercial.memoAvailable, 'Select…')}
+          </select>
+        </div>
+        <div class="field span-2">
+          <label class="checkbox-row">
+            <input type="checkbox" data-bind-check="commercial.confidentialPrivateMatch" ${state.commercial.confidentialPrivateMatch ? 'checked' : ''} />
+            <span>
+              <strong>Do not list publicly — private matching only</strong>
+              <small>Rayan Gems will restrict presentation exclusively to pre-qualified private/trade mandates.</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    `;
+  }
+  if (stepId === 'media') {
+    return `
+      <h2 class="step-heading">Parcel Lists, Certificates &amp; Photos</h2>
+      <p class="step-subcopy">Upload stone photos, certificate PDFs, or inventory sheets (JPG, PNG, WEBP, PDF).</p>
+      <div class="form-grid">
+        ${renderUploaderHtml(state, { label: 'Merchandise Photos, Lab Reports or Lists (Optional)' })}
+      </div>
+    `;
+  }
+  return `
+    <h2 class="step-heading">Dealer Verification &amp; Dispatch</h2>
+    <p class="step-subcopy">Confirm your trade contact details to dispatch this confidential offer dossier.</p>
+    ${renderDealerContactFields(state)}
+    ${renderDispatchPanel(state, { submitLabel: 'Submit Trade Offer Dossier' })}
+  `;
+}
+
+function renderAppraisalStep(stepId, state, data) {
+  const item = state.items[state.activeItemIndex] || state.items[0];
+  const metals = data.gemstones.metals.map((m) => ({ value: m.retail_label, label: m.retail_label }));
+
+  if (stepId === 'client') {
+    return `
+      <h2 class="step-heading">Client Information</h2>
+      <p class="step-subcopy">Formal client details for your USPAP-aligned Rayan Gems appraisal take-in file.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label>First Name <span class="req-star">*</span></label>
+          <input type="text" class="input" data-bind="client.firstName" value="${escapeHtml(state.client.firstName)}" placeholder="First name" required />
+        </div>
+        <div class="field">
+          <label>Last Name <span class="req-star">*</span></label>
+          <input type="text" class="input" data-bind="client.lastName" value="${escapeHtml(state.client.lastName)}" placeholder="Last name" required />
+        </div>
+        <div class="field span-2">
+          <label>Email Address <span class="req-star">*</span></label>
+          <input type="email" class="input" data-bind="client.email" value="${escapeHtml(state.client.email)}" placeholder="name@example.com" required />
+        </div>
+        <div class="field">
+          <label>Mobile # (including country code) <span class="req-star">*</span></label>
+          <input type="tel" class="input" data-bind="client.mobile" value="${escapeHtml(state.client.mobile)}" placeholder="+1 (212) 555-0199" required />
+        </div>
+        <div class="field">
+          <label>Secondary Phone # (Optional)</label>
+          <input type="tel" class="input" data-bind="client.secondaryPhone" value="${escapeHtml(state.client.secondaryPhone)}" placeholder="+1 (___) ___-____" />
+        </div>
+        <div class="field span-2">
+          <label>Address (Street, Town/City, State, Zip Code) <span class="req-star">*</span></label>
+          <textarea class="textarea" style="min-height:70px;" data-bind="client.address" placeholder="Street address, Apt/Suite, City, State, ZIP" required>${escapeHtml(state.client.address)}</textarea>
+        </div>
+      </div>
+    `;
+  }
+
+  if (stepId === 'mandate') {
+    const pairing = evaluateAppraisalInsight(state.appraisal, data);
+    return `
+      <h2 class="step-heading">Appraisal Function &amp; Purpose</h2>
+      <p class="step-subcopy">Selecting the intended use ensures the valuation methodology aligns with insurance, IRS, legal, or commercial requirements.</p>
+      <div class="form-grid">
+        <div class="field span-2">
+          <label>Function of Appraisal <span class="req-star">*</span></label>
+          ${renderChoiceCards('appraisal.function', APPRAISAL_FUNCTIONS, state.appraisal.function, { compact: true })}
+        </div>
+        ${
+          state.appraisal.function === 'Other'
+            ? `<div class="field span-2">
+                <label>Specify Function <span class="req-star">*</span></label>
+                <input type="text" class="input" data-bind="appraisal.functionOther" value="${escapeHtml(state.appraisal.functionOther)}" placeholder="Describe intended function…" />
+              </div>`
+            : ''
+        }
+
+        ${
+          pairing
+            ? `<div class="field span-2">
+                <div class="insight-box">
+                  <div class="insight-title">
+                    <span>${escapeHtml(pairing.title)}</span>
+                    <span style="font-family:var(--font-mono); font-size:0.66rem;">USPAP GUIDANCE</span>
+                  </div>
+                  <p>${escapeHtml(pairing.body)}</p>
+                  ${
+                    !pairing.matches
+                      ? `<div class="insight-action">
+                          <button type="button" class="btn btn-outline-gold btn-sm" data-apply-purpose="${escapeHtml(pairing.recommendedPurpose)}">
+                            Apply "${escapeHtml(pairing.recommendedPurpose)}"
+                          </button>
+                        </div>`
+                      : ''
+                  }
+                </div>
+              </div>`
+            : ''
+        }
+
+        <div class="field span-2">
+          <label>Purpose of Appraisal <span class="req-star">*</span></label>
+          ${renderChoiceCards('appraisal.purpose', APPRAISAL_PURPOSES, state.appraisal.purpose, { compact: true })}
+        </div>
+        ${
+          state.appraisal.purpose === 'Other'
+            ? `<div class="field span-2">
+                <label>Specify Purpose <span class="req-star">*</span></label>
+                <input type="text" class="input" data-bind="appraisal.purposeOther" value="${escapeHtml(state.appraisal.purposeOther)}" placeholder="Describe valuation basis…" />
+              </div>`
+            : ''
+        }
+
+        <div class="field">
+          <label>Desired Value / Reference Figure <span class="req-star">*</span></label>
+          <input type="text" class="input" data-bind="appraisal.desiredValue" value="${escapeHtml(state.appraisal.desiredValue)}" placeholder="e.g., Prior value, purchase price, or 'Unsure — determine'" required />
+          <p class="field-hint">Note: Final appraised value is determined independently by Rayan Gems Inc. upon examination.</p>
+        </div>
+
+        <div class="field">
+          <label>Do you have an Insurance Company? <span class="req-star">*</span></label>
+          ${renderChoiceCards('appraisal.hasInsurance', ['Yes', 'No', 'Maybe'], state.appraisal.hasInsurance, { compact: true })}
+        </div>
+
+        ${
+          state.appraisal.hasInsurance === 'Yes'
+            ? `<div class="field span-2">
+                <label>Insurance Policy Number (and Carrier, if handy)</label>
+                <input type="text" class="input" data-bind="appraisal.policyNumber" value="${escapeHtml(state.appraisal.policyNumber)}" placeholder="e.g., Chubb #12345678 or Jewelers Mutual…" />
+              </div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  if (stepId === 'items') {
+    return `
+      <h2 class="step-heading">Item Information &amp; Gemological Specs</h2>
+      <p class="step-subcopy">Describe each item to be appraised. Use <strong>+ Add Another Piece</strong> to include multiple pieces under one client take-in file.</p>
+      ${renderMultiItemBar(state)}
+      <div class="form-grid">
+        <div class="field">
+          <label>Type of Item <span class="req-star">*</span></label>
+          ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false)}
+        </div>
+        ${
+          item.itemType === 'Other'
+            ? `<div class="field">
+                <label>Specify Item Type <span class="req-star">*</span></label>
+                <input type="text" class="input" data-bind="item.itemTypeOther" value="${escapeHtml(item.itemTypeOther)}" placeholder="e.g., Loose stone, pair of cufflinks…" />
+              </div>`
+            : `<div class="field">
+                <label>Condition of Item <span class="req-star">*</span></label>
+                <select class="select" data-bind="item.condition">
+                  ${renderSelectOptions(
+                    ['New / Unworn', 'Excellent (Minimal Wear)', 'Very Good (Light Surface Wear)', 'Good (Visible Wear / Vintage Patina)', 'Fair (Needs Prong / Repair Attention)', 'Damaged / Incomplete'],
+                    item.condition,
+                    'Select condition…'
+                  )}
+                </select>
+              </div>`
+        }
+        ${
+          item.itemType === 'Other'
+            ? `<div class="field">
+                <label>Condition of Item <span class="req-star">*</span></label>
+                <select class="select" data-bind="item.condition">
+                  ${renderSelectOptions(
+                    ['New / Unworn', 'Excellent (Minimal Wear)', 'Very Good (Light Surface Wear)', 'Good (Visible Wear / Vintage Patina)', 'Fair (Needs Prong / Repair Attention)', 'Damaged / Incomplete'],
+                    item.condition,
+                    'Select condition…'
+                  )}
+                </select>
+              </div>`
+            : ''
+        }
+        <div class="field">
+          <label>Date of Purchase (Optional)</label>
+          <input type="text" class="input" data-bind="item.dateOfPurchase" value="${escapeHtml(item.dateOfPurchase)}" placeholder="e.g., 2021-06-15 or 'Approx. 1990s'" />
+        </div>
+        <div class="field">
+          <label>Purchase Price (Optional)</label>
+          <input type="text" class="input" data-bind="item.purchasePrice" value="${escapeHtml(item.purchasePrice)}" placeholder="e.g., $14,500" />
+        </div>
+
+        <div class="field span-2">
+          <label class="checkbox-row">
+            <input type="checkbox" data-bind-check="item.includeGemLabDetails" ${item.includeGemLabDetails ? 'checked' : ''} />
+            <span>
+              <strong>Add Lab Report or Gemstone Details (Optional)</strong>
+              <small>Expand MineralAtlas laboratory report numbers, gemstone species, metal, and hallmark decoder.</small>
+            </span>
+          </label>
+        </div>
+
+        ${
+          item.includeGemLabDetails
+            ? `
+              ${renderLabFields(item, data, false)}
+              <div class="field">
+                <label>Primary Gemstone / Diamond</label>
+                ${renderGemstoneSelector(item, data, false)}
+              </div>
+              <div class="field">
+                <label>Carat / Measurements</label>
+                <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., 2.04 ct round, G/VS1" />
+              </div>
+              <div class="field">
+                <label>Metal</label>
+                <select class="select" data-bind="item.metal">
+                  ${renderSelectOptions(metals, item.metal, 'Select metal…')}
+                </select>
+              </div>
+              <div class="field">
+                <div class="field-label-row">
+                  <label>Hallmarks / Signatures</label>
+                  <button type="button" class="btn btn-outline-gold btn-sm" data-open-decoder="stamps" style="padding:0.2rem 0.55rem; font-size:0.72rem;">Decode Stamp / House</button>
+                </div>
+                <input type="text" class="input" data-bind="item.hallmarks" value="${escapeHtml(item.hallmarks)}" placeholder="e.g., PT950, Tiffany & Co." />
+              </div>
+            `
+            : ''
+        }
+
+        <div class="field span-2">
+          <label>Additional Notes (Optional)</label>
+          <textarea class="textarea" data-bind="item.notes" placeholder="Engravings, provenance, prior repairs, or special appointment requests…">${escapeHtml(item.notes)}</textarea>
+        </div>
+      </div>
+      ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
+    `;
+  }
+
+  // Step 4: Photos, Prior Appraisals & Dispatch
+  return `
+    <h2 class="step-heading">Photos, Prior Paperwork &amp; Dispatch</h2>
+    <p class="step-subcopy">Attach daylight photos, receipts, lab certificates, or prior appraisals, then submit your formal take-in dossier.</p>
+    <div class="form-grid">
+      ${renderUploaderHtml(state, { label: 'Item Photos, Receipts & Prior Appraisals (Optional)' })}
+    </div>
+    ${renderDispatchPanel(state, { submitLabel: 'Submit Appraisal Take-In Dossier' })}
+  `;
+}
+
+export function renderActiveStep(state, data) {
+  if (state.submitted) {
+    const meta = MODE_META[state.mode] || { title: 'Concierge Dossier' };
+    return `
+      <div class="confirmation-card">
+        <div class="confirmation-seal" aria-hidden="true">✓</div>
+        <h2>Digital Case Dossier Received</h2>
+        <div class="confirmation-case-id">${escapeHtml(state.caseId)}</div>
+        <p style="color:var(--ink-secondary); max-width:520px; margin:0 auto;">
+          Your <strong>${escapeHtml(meta.title)}</strong> file has been delivered privately to Rayan Gems Inc.
+          Our specialist desk will review your dossier and follow up via your preferred channel.
+        </p>
+        <div class="confirmation-actions">
+          <button type="button" class="btn btn-wa" data-action="dispatch-wa">Also Send to WhatsApp</button>
+          <button type="button" class="btn btn-outline-gold" data-action="print-dossier">Print / Save PDF Copy</button>
+          <button type="button" class="btn" data-action="copy-dossier">Copy Dossier</button>
+          <button type="button" class="btn btn-ghost" data-action="start-new">Start Another Inquiry</button>
+        </div>
+      </div>
+    `;
+  }
+
+  const steps = getStepsForMode(state.mode);
+  const currentStep = steps[state.stepIndex] || steps[0];
+  let body = '';
+
+  if (state.mode === 'retail-buy') body = renderRetailBuyStep(currentStep.id, state, data);
+  else if (state.mode === 'retail-sell' || state.mode === 'estate') body = renderRetailSellStep(currentStep.id, state, data);
+  else if (state.mode === 'trade-buy') body = renderTradeBuyStep(currentStep.id, state, data);
+  else if (state.mode === 'trade-sell') body = renderTradeSellStep(currentStep.id, state, data);
+  else if (state.mode === 'appraisal') body = renderAppraisalStep(currentStep.id, state, data);
+
+  const isRapid = state.layout === 'rapid';
+  const isFirst = state.stepIndex === 0;
+  const isLast = state.stepIndex === steps.length - 1;
+
+  const navFooter = isRapid
+    ? ''
+    : `
+      <div class="step-footer">
+        <button type="button" class="btn ${isFirst ? 'btn-ghost' : ''}" data-nav="prev" ${isFirst ? 'disabled' : ''}>
+          ← Previous
+        </button>
+        <span style="font-size:0.78rem; color:var(--ink-muted); font-family:var(--font-mono);">
+          Step ${state.stepIndex + 1} of ${steps.length}
+        </span>
+        ${
+          !isLast
+            ? `<button type="button" class="btn btn-primary" data-nav="next">Continue →</button>`
+            : `<span style="font-size:0.78rem; color:var(--accent);">Ready to dispatch ↑</span>`
+        }
+      </div>
+    `;
+
+  return `${body}${navFooter}`;
+}
+
+/**
+ * Validates required fields for the current step (or entire form before submission).
+ */
+export function validateState(state, { fullSubmit = false } = {}) {
+  const errors = [];
+  const steps = getStepsForMode(state.mode);
+  const stepId = steps[state.stepIndex]?.id;
+  const checkStep = (id) => fullSubmit || state.layout === 'rapid' || stepId === id;
+
+  const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (state.mode === 'appraisal') {
+    if (checkStep('client')) {
+      if (!state.client.firstName.trim()) errors.push('First Name is required.');
+      if (!state.client.lastName.trim()) errors.push('Last Name is required.');
+      if (!emailRx.test(state.client.email.trim())) errors.push('A valid Email Address is required.');
+      if (!state.client.mobile.trim()) errors.push('Mobile # (including country code) is required.');
+      if (!state.client.address.trim()) errors.push('Full Address is required for appraisal records.');
+    }
+    if (checkStep('mandate')) {
+      if (!state.appraisal.function) errors.push('Please select the Function of Appraisal.');
+      if (state.appraisal.function === 'Other' && !state.appraisal.functionOther.trim()) {
+        errors.push('Please specify the Function of Appraisal.');
+      }
+      if (!state.appraisal.purpose) errors.push('Please select the Purpose of Appraisal.');
+      if (state.appraisal.purpose === 'Other' && !state.appraisal.purposeOther.trim()) {
+        errors.push('Please specify the Purpose of Appraisal.');
+      }
+      if (!state.appraisal.desiredValue.trim()) errors.push('Please enter a Desired Value or note "Unsure — determine".');
+      if (!state.appraisal.hasInsurance) errors.push('Please indicate whether you have an Insurance Company.');
+    }
+    if (checkStep('items')) {
+      state.items.forEach((it, idx) => {
+        const prefix = state.items.length > 1 ? `Piece #${idx + 1}: ` : '';
+        if (!it.itemType) errors.push(`${prefix}Please select the Type of Item.`);
+        if (it.itemType === 'Other' && !it.itemTypeOther.trim()) errors.push(`${prefix}Please specify the item type.`);
+        if (!it.condition) errors.push(`${prefix}Please select the Condition of Item.`);
+      });
+    }
+  } else if (state.mode === 'retail-buy') {
+    if (checkStep('category') && !state.items[0].category) errors.push('Please select a category to begin.');
+    if (checkStep('contact')) {
+      if (!state.client.fullName.trim()) errors.push('Your Name is required.');
+      if (!emailRx.test(state.client.email.trim())) errors.push('A valid Email Address is required.');
+    }
+  } else if (state.mode === 'retail-sell' || state.mode === 'estate') {
+    if (checkStep('submission') && !state.commercial.submissionType) errors.push('Please select a submission scope.');
+    if (checkStep('contact')) {
+      if (!state.client.fullName.trim()) errors.push('Your Name is required.');
+      if (!emailRx.test(state.client.email.trim())) errors.push('A valid Email Address is required.');
+    }
+  } else if (state.mode === 'trade-buy') {
+    if (checkStep('request') && !state.commercial.requestType && !state.commercial.rapidPasteText.trim()) {
+      errors.push('Please select a Trade Request Type.');
+    }
+    if (checkStep('dealer')) {
+      if (!state.client.fullName.trim()) errors.push('Dealer Contact Name is required.');
+      if (!state.client.company.trim()) errors.push('Company Name is required for trade inquiries.');
+      if (!emailRx.test(state.client.email.trim())) errors.push('A valid Business Email is required.');
+    }
+  } else if (state.mode === 'trade-sell') {
+    if (checkStep('offer') && !state.commercial.offerType && !state.commercial.rapidPasteText.trim()) {
+      errors.push('Please select an Offer Type.');
+    }
+    if (checkStep('dealer')) {
+      if (!state.client.fullName.trim()) errors.push('Dealer Contact Name is required.');
+      if (!state.client.company.trim()) errors.push('Company Name is required for trade inquiries.');
+      if (!emailRx.test(state.client.email.trim())) errors.push('A valid Business Email is required.');
+    }
+  }
+
+  return errors;
+}
+
+export function addNewItemToState(state) {
+  const next = createEmptyItem(state.items.length + 1);
+  state.items.push(next);
+  state.activeItemIndex = state.items.length - 1;
+}

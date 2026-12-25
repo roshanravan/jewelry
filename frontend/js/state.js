@@ -1,0 +1,230 @@
+/**
+ * State management, Case ID generation (RG-YYMM-XXXX), multi-item dossier model,
+ * and privacy-safe sessionStorage draft persistence.
+ */
+
+const DRAFT_STORAGE_KEY = 'rg_concierge_draft_v1';
+
+export const MODE_META = {
+  'retail-buy': {
+    pillar: 'private',
+    pillarLabel: 'Private Advisory',
+    waTag: 'RETAIL-BUY',
+    tone: 'retail',
+    title: 'Private Acquisition & Sourcing',
+    subtitle: 'Confidential, advisor-led search for diamonds, colored stones, signed jewelry, and watches.',
+    supportsMultiItem: false,
+    supportsRapidMode: false,
+  },
+  'retail-sell': {
+    pillar: 'private',
+    pillarLabel: 'Private Advisory',
+    waTag: 'RETAIL-SELL',
+    tone: 'retail',
+    title: 'Private Sale & Consignment Advisory',
+    subtitle: 'Objective exit strategy: private placement, direct acquisition, re-certification, or auction.',
+    supportsMultiItem: true,
+    supportsRapidMode: false,
+  },
+  estate: {
+    pillar: 'private',
+    pillarLabel: 'Estate & Fiduciary Advisory',
+    waTag: 'ESTATE',
+    tone: 'retail',
+    title: 'Inherited & Estate Collection Advisory',
+    subtitle: 'Discreet guidance for families, executors, and estate attorneys—from single heirlooms to full collections.',
+    supportsMultiItem: true,
+    supportsRapidMode: false,
+  },
+  'trade-buy': {
+    pillar: 'trade',
+    pillarLabel: 'Trade & Dealers · B2B',
+    waTag: 'TRADE-RFQ',
+    tone: 'trade',
+    title: 'Trade RFQ & Memo Desk',
+    subtitle: 'Direct 47th Street intake for specific stone/jewelry RFQs, client wanted lists, and memo requests.',
+    supportsMultiItem: true,
+    supportsRapidMode: true,
+  },
+  'trade-sell': {
+    pillar: 'trade',
+    pillarLabel: 'Trade & Dealers · B2B',
+    waTag: 'TRADE-OFFER',
+    tone: 'trade',
+    title: 'Trade Offer & Confidential Brokerage',
+    subtitle: 'Submit single important pieces, parcels, or estate lots—with optional off-market private matching.',
+    supportsMultiItem: true,
+    supportsRapidMode: true,
+  },
+  appraisal: {
+    pillar: 'appraisal',
+    pillarLabel: 'Independent Appraisals',
+    waTag: 'APPRAISAL',
+    tone: 'appraisal',
+    title: 'Jewelry Appraisal Take-In',
+    subtitle: 'USPAP-aligned intake for insurance, estate planning, divorce, donation, resale, and liquidation.',
+    supportsMultiItem: true,
+    supportsRapidMode: false,
+  },
+};
+
+export function generateCaseId(date = new Date()) {
+  const yy = String(date.getFullYear()).slice(-2);
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  const randomValues = new Uint32Array(4);
+  if (globalThis.crypto && globalThis.crypto.getRandomValues) {
+    globalThis.crypto.getRandomValues(randomValues);
+    for (let i = 0; i < 4; i++) suffix += chars[randomValues[i] % chars.length];
+  } else {
+    for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `RG-${yy}${mm}-${suffix}`;
+}
+
+export function createEmptyItem(index = 1) {
+  return {
+    itemIndex: index,
+    kind: 'jewelry',
+    category: '',
+    itemType: '',
+    itemTypeOther: '',
+    // Gemstone / Diamond fields
+    speciesOrVariety: '',
+    speciesOther: '',
+    shapeOrCut: '',
+    caratOrDimensions: '',
+    color: '',
+    clarity: '',
+    cutGrade: '',
+    fluorescence: '',
+    naturalOrLab: '',
+    fancyIntensity: '',
+    fancyHue: '',
+    originPreferenceOrClaim: '',
+    treatmentStatus: '',
+    // Jewelry / Watch fields
+    metal: '',
+    hallmarks: '',
+    signedHouse: '',
+    eraOrPeriod: '',
+    dateOfPurchase: '',
+    purchasePrice: '',
+    condition: '',
+    pieceCountOrGrossWeight: '',
+    // Appraisal optional expander
+    includeGemLabDetails: false,
+    // Lab Report fields
+    laboratory: '',
+    reportNumber: '',
+    originalBoxPapers: '',
+    // Notes
+    notes: '',
+  };
+}
+
+export function createInitialState(mode = null) {
+  const meta = mode && MODE_META[mode] ? MODE_META[mode] : null;
+  const caseId = generateCaseId();
+  return {
+    mode,
+    caseId,
+    createdUtc: new Date().toISOString(),
+    startedAtMs: Date.now(),
+    stepIndex: 0,
+    layout: 'guided', // 'guided' | 'rapid' (trade modes)
+    intakeEntry: 'guided',
+    activeItemIndex: 0,
+    submitted: false,
+    submissionMethod: null,
+    submissionWarning: '',
+    client: {
+      firstName: '',
+      lastName: '',
+      fullName: '',
+      role: mode === 'estate' ? 'Family Member' : '',
+      company: '',
+      tradeAffiliation: '',
+      email: '',
+      mobile: '',
+      secondaryPhone: '',
+      address: '',
+      preferredChannel: 'Email',
+    },
+    appraisal: {
+      function: '',
+      functionOther: '',
+      purpose: '',
+      purposeOther: '',
+      desiredValue: '',
+      hasInsurance: '',
+      policyNumber: '',
+    },
+    commercial: {
+      submissionType: mode === 'estate' ? 'Inherited / Estate Collection' : '',
+      requestType: '',
+      offerType: '',
+      budgetOrTarget: '',
+      askingTerms: '',
+      occasionOrGoal: '',
+      sellingGoal: '',
+      timelineOrUrgency: '',
+      logistics: '',
+      memoAvailable: '',
+      confidentialPrivateMatch: false,
+      inspirationLinks: '',
+      rapidPasteText: '',
+    },
+    items: [createEmptyItem(1)],
+    generalNotes: '',
+    // Attachments held in memory (File/Blob objects cannot serialize into sessionStorage)
+    attachments: [],
+    // Honeypot field (must remain empty)
+    hpWebsite: '',
+    metaSnapshot: meta,
+  };
+}
+
+export function getWaHeader(state) {
+  const meta = MODE_META[state.mode];
+  const tag = meta ? meta.waTag : 'INQUIRY';
+  return `[RG-WEB | ${tag} | ID: ${state.caseId}]`;
+}
+
+export function saveDraft(state) {
+  if (!state || !state.mode || state.submitted) return;
+  try {
+    const serializable = {
+      ...state,
+      attachments: [], // Never persist binary files in storage
+    };
+    sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(serializable));
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+export function loadDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.mode || !MODE_META[parsed.mode]) return null;
+    parsed.attachments = [];
+    if (!Array.isArray(parsed.items) || parsed.items.length === 0) {
+      parsed.items = [createEmptyItem(1)];
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}

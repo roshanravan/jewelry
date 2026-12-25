@@ -1,0 +1,656 @@
+{
+  "schema": "rayan.concierge.disclosures.v1",
+  "source": "Extracted from MineralAtlas treatments_synthetics.json, trade_color_terms.json & TradeDisclosureEngine.kt",
+  "generatedUtc": "2026-12-25T15:11:19Z",
+  "ftcDisclaimer": "Advisory gemological & FTC 16 CFR Part 23 educational notes only — not legal advice, authentication, or a formal appraisal. Final identification and valuation are performed solely by Rayan Gems Inc. upon examination.",
+  "misnomers": [
+    {
+      "phrase": "smoky topaz",
+      "caution": "Potentially misleading name; establish whether material is smoky quartz or topaz (FTC §23.26)."
+    },
+    {
+      "phrase": "paraiba topaz",
+      "caution": "Do not infer Paraíba tourmaline identity or treatment from this trade wording (FTC §23.26)."
+    },
+    {
+      "phrase": "golden topaz",
+      "caution": "Confirm mineral identity (citrine quartz vs. imperial/precious topaz) rather than color name."
+    },
+    {
+      "phrase": "mystic topaz",
+      "caution": "Verify substrate mineral and surface coating/diffusion treatment; name alone is not disclosure."
+    },
+    {
+      "phrase": "majorca cultured",
+      "caution": "Verify whether the item is an imitation glass/bead pearl; imitation pearls must NOT be called 'cultured' (FTC §23.21(a))."
+    },
+    {
+      "phrase": "majorica cultured",
+      "caution": "Imitation pearl brand must NOT be qualified as 'cultured' (FTC §23.21(a))."
+    },
+    {
+      "phrase": "created ruby",
+      "caution": "Confirm laboratory-grown origin and prominent qualification immediately preceding 'ruby' (FTC §23.25(b))."
+    },
+    {
+      "phrase": "brazilian emerald",
+      "caution": "Misnomer often applied to green tourmaline; confirm actual mineral species (FTC §23.26)."
+    },
+    {
+      "phrase": "balas ruby",
+      "caution": "Historical misnomer for red spinel; disclose actual species (FTC §23.26)."
+    },
+    {
+      "phrase": "evening emerald",
+      "caution": "Historical misnomer for peridot (olivine); disclose actual species (FTC §23.26)."
+    },
+    {
+      "phrase": "herkimer diamond",
+      "caution": "Doubly terminated quartz crystal, NOT diamond; clarify mineral species prominently (FTC §23.26)."
+    },
+    {
+      "phrase": "bohemian ruby",
+      "caution": "Historical misnomer for pyrope garnet or rose quartz; disclose actual species."
+    },
+    {
+      "phrase": "cultured glass",
+      "caution": "Contradictory wording; glass beads are imitation pearls, not cultured pearls (FTC §23.21(a))."
+    }
+  ],
+  "contradictionKeywords": [
+    "untreated",
+    "unheated",
+    "no heat",
+    "no treatment",
+    "no oil",
+    "natural unheated"
+  ],
+  "stoneInsights": {
+    "diamond": {
+      "retail_insight": "Natural vs. laboratory-grown origin, fluorescence, and cut proportions significantly affect long-term value. Note if a stone has older paperwork or an antique cut (Old European / Old Mine).",
+      "trade_insight": "Specify natural vs. LG, fluorescence ceiling, BGM/milky restrictions, and whether HPHT/clarity-enhanced goods are excluded.",
+      "treatmentOptions": [
+        {
+          "id": "natural_untreated",
+          "retail_label": "Natural & Untreated",
+          "trade_label": "Natural / Untreated"
+        },
+        {
+          "id": "natural_open",
+          "retail_label": "Natural (Unsure on Treatment)",
+          "trade_label": "Natural (TBD)"
+        },
+        {
+          "id": "lab_grown",
+          "retail_label": "Laboratory-Grown Diamond",
+          "trade_label": "LG (CVD / HPHT)"
+        },
+        {
+          "id": "hpht_clarity",
+          "retail_label": "HPHT Color / Clarity Enhanced",
+          "trade_label": "HPHT / CE / Drilled"
+        },
+        {
+          "id": "unsure",
+          "retail_label": "Unsure — Need Specialist Review",
+          "trade_label": "Unknown"
+        }
+      ]
+    },
+    "emerald": {
+      "retail_insight": "Nearly all natural emeralds have surface-reaching fissures; traditional cedarwood oil (Minor/Insignificant) is industry-accepted, whereas hardened resin/polymer fillers or dyed oils substantially impact value and care.",
+      "trade_insight": "Specify clarity enhancement ceiling (No Oil / Insignificant / Minor Oil only vs. Resin/Opticon) and origin requirement (Colombia / Zambia / Brazil).",
+      "treatmentOptions": [
+        {
+          "id": "no_oil",
+          "retail_label": "No Oil / Untreated (Rare)",
+          "trade_label": "No Oil (None)"
+        },
+        {
+          "id": "minor_oil",
+          "retail_label": "Insignificant to Minor Traditional Oil",
+          "trade_label": "Insig / Minor Oil (F1)"
+        },
+        {
+          "id": "moderate_oil",
+          "retail_label": "Moderate Oil",
+          "trade_label": "Moderate Oil (F2)"
+        },
+        {
+          "id": "resin_polymer",
+          "retail_label": "Resin / Polymer Filled (Opticon / ExCel)",
+          "trade_label": "Resin / Polymer"
+        },
+        {
+          "id": "unsure",
+          "retail_label": "Unsure — Check Lab Report or Review",
+          "trade_label": "Unknown / TBD"
+        }
+      ]
+    },
+    "corundum": {
+      "retail_insight": "For rubies and sapphires, the distinction between Unheated (No Heat), standard thermal enhancement (H), flux-healed fractures, beryllium diffusion, or lead-glass composite filling drives dramatic differences in value and durability.",
+      "trade_insight": "State No Heat vs. H(a)/H(b) tolerance; explicitly flag exclusion of flux H(c)/H(d), Be-diffusion, and lead-glass composites (CE). Lab callouts (Pigeon's Blood / Royal Blue) vary by lab.",
+      "treatmentOptions": [
+        {
+          "id": "unheated",
+          "retail_label": "Unheated / Natural (No Indications of Heating)",
+          "trade_label": "No Heat (N)"
+        },
+        {
+          "id": "standard_heat",
+          "retail_label": "Standard Heat Only (Permanent)",
+          "trade_label": "Heat Only (H / H(a))"
+        },
+        {
+          "id": "open_heat",
+          "retail_label": "Open to Guidance on Unheated vs. Heated",
+          "trade_label": "Open (No Glass/Be)"
+        },
+        {
+          "id": "flux_glass_diff",
+          "retail_label": "Flux-Healed / Diffused / Glass-Filled (Disclose)",
+          "trade_label": "H(c)/U/CE"
+        },
+        {
+          "id": "unsure",
+          "retail_label": "Unsure — Need Lab / Specialist Review",
+          "trade_label": "Unknown / TBD"
+        }
+      ]
+    },
+    "colored_general": {
+      "retail_insight": "Some treatments (such as routine heating in aquamarine or tanzanite) are permanent and widely accepted; others (coating, dyeing, resin impregnation, or irradiation) require special care and full disclosure.",
+      "trade_insight": "State treatment tolerance (N / E / H), lab origin requirement if applicable, and any species/variety verification needs.",
+      "treatmentOptions": [
+        {
+          "id": "untreated",
+          "retail_label": "Untreated Preferred",
+          "trade_label": "Untreated (N)"
+        },
+        {
+          "id": "routine",
+          "retail_label": "Routine Permanent Treatments Acceptable",
+          "trade_label": "Routine (E / H)"
+        },
+        {
+          "id": "disclosed_any",
+          "retail_label": "Open if Properly Disclosed",
+          "trade_label": "Open w/ Disclosure"
+        },
+        {
+          "id": "unsure",
+          "retail_label": "Unsure — Guide Me",
+          "trade_label": "Unknown / TBD"
+        }
+      ]
+    },
+    "pearl": {
+      "retail_insight": "Natural pearls command dramatically different markets from cultured pearls (South Sea, Akoya, Tahitian, Freshwater). Determining natural vs. cultured status requires X-ray radiography at a recognized laboratory.",
+      "trade_insight": "Specify Natural (X-ray cert required) vs. Cultured (SS / Tahitian / Akoya / FW), mm range, luster, nacre, and overtone.",
+      "treatmentOptions": [
+        {
+          "id": "natural_pearl",
+          "retail_label": "Natural Pearl (Lab X-Ray Verified)",
+          "trade_label": "Natural Pearl"
+        },
+        {
+          "id": "cultured_natural_color",
+          "retail_label": "Cultured Pearl (Natural Color)",
+          "trade_label": "Cultured / Nat Color"
+        },
+        {
+          "id": "cultured_treated",
+          "retail_label": "Cultured Pearl (Bleached / Dyed / Irradiated)",
+          "trade_label": "Cultured / Treated"
+        },
+        {
+          "id": "unsure",
+          "retail_label": "Unsure (Natural vs. Cultured vs. Imitation)",
+          "trade_label": "Unknown"
+        }
+      ]
+    }
+  },
+  "enhancementCodes": [
+    {
+      "code": "N",
+      "name": "Not Enhanced (Natural / Untreated)",
+      "commonGems": [
+        "Corundum",
+        "Emerald",
+        "Spinel",
+        "Garnet",
+        "Alexandrite",
+        "Diamond"
+      ],
+      "stability": "Excellent (inherent to species)",
+      "careWarning": "Follow natural species care rules; confirm 'None' via independent lab report for high-value stones.",
+      "disclosurePhrase": "Natural [Gemstone], no indications of enhancement/treatment (N)."
+    },
+    {
+      "code": "E",
+      "name": "Routine Enhancement (General)",
+      "commonGems": [
+        "Aquamarine",
+        "Tanzanite",
+        "Citrine",
+        "Blue Topaz",
+        "Emerald"
+      ],
+      "stability": "Good to Excellent (depends on process)",
+      "careWarning": "Verify exact underlying treatment (H, F, R, etc.) before ultrasonic, steam, or torch work.",
+      "disclosurePhrase": "Enhanced natural [Gemstone] (E — specify exact enhancement process whenever known)."
+    },
+    {
+      "code": "H",
+      "name": "Heating (Thermal Enhancement)",
+      "commonGems": [
+        "Ruby",
+        "Sapphire",
+        "Aquamarine",
+        "Tanzanite",
+        "Zircon",
+        "Citrine",
+        "Paraíba Tourmaline",
+        "Morganite"
+      ],
+      "stability": "Excellent (permanent under normal wear)",
+      "careWarning": "Safe for standard species care; verify no glass/flux residue in corundum.",
+      "disclosurePhrase": "Heat-treated natural [Gemstone] (H); permanent enhancement."
+    },
+    {
+      "code": "H(a) / H(b)",
+      "name": "Heating with Insignificant to Minor Residue",
+      "commonGems": [
+        "Ruby",
+        "Blue Sapphire",
+        "Fancy Sapphire"
+      ],
+      "stability": "Good to Very Good",
+      "careWarning": "Avoid hydrofluoric/harsh pickling acids and excessive ultrasonic stress.",
+      "disclosurePhrase": "Heat-treated natural [Gemstone] with insignificant/minor flux residue in fissures (H(a)/H(b))."
+    },
+    {
+      "code": "H(c) / H(d)",
+      "name": "Heating with Moderate to Significant Flux Residue",
+      "commonGems": [
+        "Ruby (especially Mong Hsu)",
+        "Sapphire"
+      ],
+      "stability": "Fair (special care required)",
+      "careWarning": "NEVER use harsh acids, steam, or aggressive ultrasonic cleaning; disclose explicitly as Special Care.",
+      "disclosurePhrase": "Heat-treated natural [Gemstone] with moderate/significant glassy residue in healed fractures (H(c)/H(d) — Special Care)."
+    },
+    {
+      "code": "F",
+      "name": "Fracture / Clarity Filling (General)",
+      "commonGems": [
+        "Emerald",
+        "Ruby",
+        "Diamond",
+        "Tourmaline",
+        "Sapphire"
+      ],
+      "stability": "Fair to Poor (varies dramatically by filler)",
+      "careWarning": "NEVER ultrasonic, steam, boil, or expose to solvents/acids; filler may sweat, turn cloudy, or leach.",
+      "disclosurePhrase": "Clarity-enhanced / fracture-filled natural [Gemstone] (F — specify filler type & extent; Special Care)."
+    },
+    {
+      "code": "F1 / F2 / F3 (Minor / Moderate / Significant)",
+      "name": "Clarity Enhancement Extent Tiers (Emerald / Corundum)",
+      "commonGems": [
+        "Emerald",
+        "Ruby"
+      ],
+      "stability": "Fair to Poor (re-treatment may be needed over decades for oil)",
+      "careWarning": "NEVER ultrasonic, steam, or expose to solvents/heat; disclose both filler category (oil vs. resin/glass) and extent.",
+      "disclosurePhrase": "Natural [Gemstone] with [Minor/Moderate/Significant] clarity enhancement ([Oil/Resin/Glass]) — Special Care."
+    },
+    {
+      "code": "CE (Composite)",
+      "name": "Lead-Glass Composite Filling (Hybrid Material)",
+      "commonGems": [
+        "Lead-Glass Composite Ruby",
+        "Cobalt-Glass Filled Sapphire"
+      ],
+      "stability": "Poor (fragile & acid-soluble)",
+      "careWarning": "NEVER ultrasonic, steam, torch heat, or contact even weak household acids (lemon juice, vinegar, pickling acid).",
+      "disclosurePhrase": "Lead-glass filled composite ruby (Manufactured Product / Hybrid — NOT standard heated ruby; Special Care)."
+    },
+    {
+      "code": "U",
+      "name": "Lattice Diffusion (Surface or Bulk — Ti, Be, Cu)",
+      "commonGems": [
+        "Blue Sapphire (Ti)",
+        "Padparadscha/Yellow/Orange Sapphire (Be)",
+        "Red Andesine Feldspar (Cu)",
+        "Cobalt-Diffused Spinel"
+      ],
+      "stability": "Good (Be bulk); Fair (Ti shallow rim — repolishing strips color!)",
+      "careWarning": "Do NOT repolish Ti-diffused sapphires; Be-diffusion DISQUALIFIES Padparadscha under LMHC IS #4.",
+      "disclosurePhrase": "Lattice-diffused natural [Gemstone] ([Be/Ti/Cu] diffusion — U; mandatory explicit disclosure)."
+    },
+    {
+      "code": "HPHT",
+      "name": "High-Pressure High-Temperature Color Modification",
+      "commonGems": [
+        "Natural Diamond (Type IIa & Ia)"
+      ],
+      "stability": "Excellent (permanent)",
+      "careWarning": "Permanent, but MUST be explicitly disclosed as 'HPHT Processed / Color Treated Natural Diamond'.",
+      "disclosurePhrase": "HPHT color-treated natural diamond (permanent; mandatory laboratory disclosure)."
+    },
+    {
+      "code": "R",
+      "name": "Irradiation (Gamma, Electron, Neutron)",
+      "commonGems": [
+        "Blue Topaz",
+        "Colored Diamond (Green/Blue/Yellow/Pink)",
+        "Pearl (Akoya/Freshwater)",
+        "Tourmaline",
+        "Kunzite",
+        "Smoky Quartz"
+      ],
+      "stability": "Good (Blue Topaz, annealed Diamond) to Poor (irradiated Yellow Sapphire, Kunzite fade in light/heat)",
+      "careWarning": "Avoid torch heat on irradiated diamonds and topaz; protect irradiated kunzite/scapolite from sunlight.",
+      "disclosurePhrase": "Irradiated natural [Gemstone] (R — specify if followed by heat stabilization)."
+    },
+    {
+      "code": "B",
+      "name": "Bleaching",
+      "commonGems": [
+        "Pearl",
+        "Jadeite (Type B prep)",
+        "Coral",
+        "Tiger's Eye"
+      ],
+      "stability": "Good (routine in pearls) to Poor (acid-bleached jadeite weakens structure)",
+      "careWarning": "Avoid harsh chemicals, acids, and ultrasonic cleaning.",
+      "disclosurePhrase": "Bleached natural/cultured [Gemstone] (B)."
+    },
+    {
+      "code": "D",
+      "name": "Dyeing",
+      "commonGems": [
+        "Jadeite (Type C)",
+        "Chalcedony / Agate / Onyx",
+        "Pearl",
+        "Coral",
+        "Turquoise",
+        "Lapis Lazuli",
+        "Howlite"
+      ],
+      "stability": "Fair to Poor (organic dyes may fade in light or bleed in acetone/alcohol)",
+      "careWarning": "NEVER use solvents, ultrasonic, steam, or bright display lamps; disclose explicitly.",
+      "disclosurePhrase": "Dyed [Gemstone] (D — Special Care; keep away from solvents and prolonged strong light)."
+    },
+    {
+      "code": "I",
+      "name": "Impregnation (Polymer / Resin / Wax Stabilization)",
+      "commonGems": [
+        "Jadeite (Type B)",
+        "Turquoise (Stabilized)",
+        "Opal",
+        "Lapis Lazuli",
+        "Serpentine"
+      ],
+      "stability": "Good (Stabilized Turquoise) to Fair (Type B Jadeite polymer may yellow over years)",
+      "careWarning": "NEVER ultrasonic, steam, solvents, or torch heat; Type B Jadeite MUST be disclosed vs. Type A.",
+      "disclosurePhrase": "Polymer-/resin-impregnated [Gemstone] (I — e.g., Type B Jadeite or Stabilized Turquoise; Special Care)."
+    },
+    {
+      "code": "C",
+      "name": "Surface Coating / Thin Film",
+      "commonGems": [
+        "Mystic Topaz",
+        "Coated Tanzanite/Quartz",
+        "Coated Diamond",
+        "Coated Pearl",
+        "Antique Foil-Backed Stones"
+      ],
+      "stability": "Poor to Fair (scratches/wears off on facet edges)",
+      "careWarning": "NEVER repolish, ultrasonic, or use abrasive cloths; coating wears off edges.",
+      "disclosurePhrase": "Surface-coated [Gemstone] (C — Special Care; coating is non-permanent on high-wear edges)."
+    },
+    {
+      "code": "L",
+      "name": "Laser Drilling (Diamond)",
+      "commonGems": [
+        "Diamond"
+      ],
+      "stability": "Good (permanent; slightly affects structural integrity if dense)",
+      "careWarning": "Disclose clearly; note that KM internal laser feathers are permanent clarity treatments.",
+      "disclosurePhrase": "Laser-drilled natural diamond (L — permanent clarity treatment)."
+    },
+    {
+      "code": "O",
+      "name": "Oiling / Resin Surface-Reaching Filling (Emerald)",
+      "commonGems": [
+        "Emerald",
+        "Ruby (rare oil)",
+        "Jadeite"
+      ],
+      "stability": "Fair (oil dries/evaporates slowly and can be re-oiled; hardened resin is harder to reverse)",
+      "careWarning": "NEVER ultrasonic, steam, heat, or organic solvents.",
+      "disclosurePhrase": "Clarity-enhanced natural emerald with [oil/resin] (O/F — specify extent; Special Care)."
+    },
+    {
+      "code": "W",
+      "name": "Waxing / Paraffin Surface Polish",
+      "commonGems": [
+        "Jadeite (Type A routine surface wax)",
+        "Turquoise",
+        "Lapis Lazuli",
+        "Malachite"
+      ],
+      "stability": "Fair (melts with heat/steam)",
+      "careWarning": "Avoid hot water, steam, ultrasonic, and solvents.",
+      "disclosurePhrase": "Surface-waxed [Gemstone] (W; note light surface wax is traditional on Type A jadeite)."
+    }
+  ],
+  "emeraldFillers": [
+    {
+      "id": "ef_none",
+      "name": "No Clarity Enhancement (Untreated / 'None')",
+      "category": "Untreated",
+      "stability": "Excellent — no foreign substance to dry, yellow, or leach",
+      "reversibility": "N/A"
+    },
+    {
+      "id": "ef_cedarwood",
+      "name": "Traditional Cedarwood Oil",
+      "category": "Natural Oil (Traditional)",
+      "stability": "Moderate — slowly dries/evaporates over years; may turn slightly whitish if exposed to heat/detergents",
+      "reversibility": "High — can be cleaned out and professionally re-oiled without damaging the stone"
+    },
+    {
+      "id": "ef_mineral_oil",
+      "name": "Mineral / Baby Oil (Joban / Paraffin Oil)",
+      "category": "Oil (Lower Viscosity)",
+      "stability": "Lower — migrates/leaches out of fissures faster than viscous cedarwood oil",
+      "reversibility": "High — readily cleaned and re-treated"
+    },
+    {
+      "id": "ef_opticon_unhardened",
+      "name": "Opticon (Unpolymerized / Liquid Epoxy Resin)",
+      "category": "Synthetic Resin (Unpolymerized)",
+      "stability": "Fair — remains somewhat soft/viscous; can weep or yellow slowly with UV/age",
+      "reversibility": "Moderate (harder to remove than pure oil; requires lab solvent protocol)"
+    },
+    {
+      "id": "ef_excel_permasafe",
+      "name": "Hardened Epoxy Polymers (ExCel, Permasafe, Hardened Opticon, Palma)",
+      "category": "Hardened Synthetic Polymer / Resin",
+      "stability": "More durable short-term than oil, BUT can cloud, yellow, shrink, or craze over years and is very difficult to clean out",
+      "reversibility": "Low — removal risks damaging emerald fissures"
+    },
+    {
+      "id": "ef_dyed_oil",
+      "name": "Green-Dyed Oil or Dyed Resin (Deceptive / Unacceptable Unless Explicitly Disclosed)",
+      "category": "Colored / Dyed Filler",
+      "stability": "Poor — dye fades or bleeds; severe disclosure and ethics violation if sold as standard oiled emerald",
+      "reversibility": "Requires complete lab cleaning to reveal true pale beryl color"
+    }
+  ],
+  "tradeColorTerms": [
+    {
+      "id": "pigeon_blood",
+      "term": "Pigeon's Blood",
+      "species": "Ruby (Corundum)",
+      "standardizationStatus": "Strict Lab Callout (Divergent Criteria)",
+      "advisoryNote": "Pinnacle commercial designation commanding substantial auction and wholesale premiums for top vivid red rubies."
+    },
+    {
+      "id": "royal_blue",
+      "term": "Royal Blue",
+      "species": "Blue Sapphire (Corundum)",
+      "standardizationStatus": "Strict Lab Callout (Divergent Criteria)",
+      "advisoryNote": "High-prestige trade designation for deeply saturated, rich velvety blue sapphires prized in fine jewelry."
+    },
+    {
+      "id": "cornflower_blue",
+      "term": "Cornflower Blue",
+      "species": "Blue Sapphire (Corundum)",
+      "standardizationStatus": "Lab Callout (Non-Uniform)",
+      "advisoryNote": "Evocative trade term for luminous, medium-toned velvety pure blue sapphires without overly dark extinction."
+    },
+    {
+      "id": "kashmir_blue",
+      "term": "Kashmir Blue",
+      "species": "Blue Sapphire (Corundum)",
+      "standardizationStatus": "Geographic Origin Only (Not Color-Only)",
+      "advisoryNote": "Legendary benchmark term — legitimately a geographic origin designation, frequently misused commercially as a color-only shorthand."
+    },
+    {
+      "id": "padparadscha",
+      "term": "Padparadscha",
+      "species": "Pinkish-Orange Sapphire (Corundum)",
+      "standardizationStatus": "Harmonized by LMHC (IS #4)",
+      "advisoryNote": "Prized collector variety name for delicate lotus-blossom pinkish-orange to orangy-pink sapphires."
+    },
+    {
+      "id": "paraiba",
+      "term": "Paraíba",
+      "species": "Cuprian Elbaite / Liddicoatite Tourmaline",
+      "standardizationStatus": "Harmonized by LMHC (IS #6)",
+      "advisoryNote": "Premier neon-blue/green tourmaline variety name commanding dramatic price differentials over standard indicolite."
+    },
+    {
+      "id": "mandarin",
+      "term": "Mandarin",
+      "species": "Spessartine Garnet",
+      "standardizationStatus": "Commercial Variety Descriptor",
+      "advisoryNote": "Popular trade name for bright, fiery pure orange to slightly yellowish-orange spessartine garnet."
+    },
+    {
+      "id": "santa_maria",
+      "term": "Santa Maria",
+      "species": "Aquamarine (Beryl)",
+      "standardizationStatus": "Trade Benchmark / Non-Harmonized",
+      "advisoryNote": "Top trade benchmark for deeply saturated, rich sky-to-ocean blue aquamarine."
+    },
+    {
+      "id": "jedi",
+      "term": "Jedi",
+      "species": "Spinel",
+      "standardizationStatus": "Informal Trade & Collector Term",
+      "advisoryNote": "High-demand collector nickname for intensely bright, neon pinkish-red spinels free of dark iron extinction."
+    },
+    {
+      "id": "tsavorite",
+      "term": "Tsavorite",
+      "species": "Green Grossular Garnet",
+      "standardizationStatus": "Accepted Variety Name (CIBJO)",
+      "advisoryNote": "Widely accepted commercial variety name for vivid emerald-like green grossular garnet."
+    },
+    {
+      "id": "imperial_jade",
+      "term": "Imperial Jade",
+      "species": "Jadeite Jade",
+      "standardizationStatus": "Strict Trade & Lab Benchmark",
+      "advisoryNote": "Highest prestige designation for translucent, intensely saturated emerald-green jadeite jade."
+    },
+    {
+      "id": "imperial_topaz",
+      "term": "Imperial Topaz",
+      "species": "Topaz",
+      "standardizationStatus": "Trade Benchmark (Varying Scope)",
+      "advisoryNote": "Top trade designation for natural golden-orange to reddish-orange and pinkish-red OH-rich topaz."
+    },
+    {
+      "id": "neon",
+      "term": "Neon / Electric",
+      "species": "Paraíba Tourmaline, Spinel & Apatite",
+      "standardizationStatus": "Informal Intensity Adjective",
+      "advisoryNote": "Trade descriptor conveying luminous, high-chroma glowing appearance in fine Paraíba tourmalines and Mahenge spinels."
+    },
+    {
+      "id": "peacock",
+      "term": "Peacock",
+      "species": "Black-Lipped Cultured Pearl (Pinctada margaritifera)",
+      "standardizationStatus": "Trade Benchmark (Cross-Linked to Pearl Lab)",
+      "advisoryNote": "Most prized commercial color designation for Tahitian cultured pearls."
+    },
+    {
+      "id": "muzo_green",
+      "term": "Muzo Green",
+      "species": "Emerald (Beryl)",
+      "standardizationStatus": "Origin-Linked Trade Benchmark",
+      "advisoryNote": "Trade benchmark denoting deeply saturated, warm vivid bluish-green emerald associated with historic Colombian mines."
+    },
+    {
+      "id": "canary_champagne",
+      "term": "Canary / Argyle Champagne & Cognac",
+      "species": "Fancy Colored Diamond",
+      "standardizationStatus": "Commercial Trade Terms (Cross-Linked to Diamond Lab)",
+      "advisoryNote": "Widely used trade names for vivid pure yellow diamonds ('Canary') and Australian brown diamonds ('Argyle C1–C7 Champagne / Cognac')."
+    }
+  ],
+  "appraisalPairings": {
+    "Insurance": {
+      "recommendedPurpose": "Retail Replacement Value",
+      "insight": "Insurance coverage typically pairs with Retail Replacement Value (RRV)—the cost to replace the item with one of like kind and quality in the primary retail market."
+    },
+    "Estate planning": {
+      "recommendedPurpose": "Fair Market Value",
+      "insight": "IRS-compliant estate planning and probate valuations generally require Fair Market Value (FMV)—the price agreed between a willing buyer and willing seller, neither under compulsion."
+    },
+    "Divorce settlement": {
+      "recommendedPurpose": "Fair Market Value",
+      "insight": "Equitable distribution typically uses Fair Market Value (FMV) or Marketable Cash Value rather than inflated retail replacement figures."
+    },
+    "Donation": {
+      "recommendedPurpose": "Fair Market Value",
+      "insight": "Charitable contributions (IRS Form 8283 thresholds) require Fair Market Value (FMV) prepared by a qualified independent appraiser."
+    },
+    "Resale": {
+      "recommendedPurpose": "Fair Market Value",
+      "insight": "Resale planning aligns with Fair Market Value or secondary-market realization estimates—distinct from retail replacement."
+    },
+    "Liquidation": {
+      "recommendedPurpose": "Liquidation Value",
+      "insight": "Time-constrained sales use Orderly or Forced Liquidation Value, reflecting immediate secondary-market liquidity."
+    },
+    "Bankruptcy": {
+      "recommendedPurpose": "Liquidation Value",
+      "insight": "Bankruptcy filings commonly require Liquidation Value or Fair Market Value depending on court directive."
+    },
+    "Collateral": {
+      "recommendedPurpose": "Liquidation Value",
+      "insight": "Lending collateral assessments typically focus on Wholesale or Liquidation Value to reflect recovery security."
+    },
+    "Damage": {
+      "recommendedPurpose": "Retail Replacement Value",
+      "insight": "Damage or loss claims generally compare pre-loss Retail Replacement Value (or repair cost) against post-loss value."
+    },
+    "Hypothetical": {
+      "recommendedPurpose": "Retail Replacement Value",
+      "insight": "Hypothetical appraisals (e.g., lost/stolen items evaluated from prior paperwork/photos) explicitly document assumptions and limitations."
+    },
+    "Barter": {
+      "recommendedPurpose": "Fair Market Value",
+      "insight": "Barter or exchange transactions typically reference Fair Market Value for equitable comparison."
+    }
+  }
+}

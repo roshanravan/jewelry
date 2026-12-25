@@ -1,0 +1,1246 @@
+{
+  "schema": "rayan.concierge.gemstones.v1",
+  "source": "Extracted from MineralAtlas v1.5.0 knowledge modules (standalone snapshot)",
+  "generatedUtc": "2026-12-25T15:11:19Z",
+  "diamond": {
+    "shapes": [
+      {
+        "id": "round",
+        "retail_label": "Round Brilliant",
+        "trade_label": "RBC / Round"
+      },
+      {
+        "id": "oval",
+        "retail_label": "Oval",
+        "trade_label": "OV"
+      },
+      {
+        "id": "emerald",
+        "retail_label": "Emerald Cut (Step Cut)",
+        "trade_label": "EM"
+      },
+      {
+        "id": "cushion",
+        "retail_label": "Cushion (Modern or Antique)",
+        "trade_label": "CU / OMB"
+      },
+      {
+        "id": "radiant",
+        "retail_label": "Radiant",
+        "trade_label": "RAD"
+      },
+      {
+        "id": "pear",
+        "retail_label": "Pear",
+        "trade_label": "PS"
+      },
+      {
+        "id": "asscher",
+        "retail_label": "Asscher / Square Emerald",
+        "trade_label": "ASS / SQEM"
+      },
+      {
+        "id": "princess",
+        "retail_label": "Princess",
+        "trade_label": "PR"
+      },
+      {
+        "id": "marquise",
+        "retail_label": "Marquise",
+        "trade_label": "MQ"
+      },
+      {
+        "id": "heart",
+        "retail_label": "Heart",
+        "trade_label": "HS"
+      },
+      {
+        "id": "old_european",
+        "retail_label": "Old European Cut (Antique)",
+        "trade_label": "OEC"
+      },
+      {
+        "id": "old_mine",
+        "retail_label": "Old Mine Cut (Antique)",
+        "trade_label": "OMC"
+      },
+      {
+        "id": "rose_step",
+        "retail_label": "Rose / French / Specialty Cut",
+        "trade_label": "Rose / French / Baguette"
+      }
+    ],
+    "colorGroups": [
+      {
+        "id": "dz_colorless",
+        "retail_label": "Colorless (D–F)",
+        "trade_label": "D–F",
+        "grades": [
+          "D",
+          "E",
+          "F"
+        ],
+        "visualTintNote": "No perceptible yellow/brown tint face-up; D–E–F distinctions require side-by-side face-down comparison against calibrated masterstones under standardized D65 daylight illumination.",
+        "mountingNote": "Platinum or white gold preserves pure colorless appearance; yellow gold can reflect warmth into pavilion.",
+        "fluorescenceNote": "Very Strong Blue fluorescence in D–F can occasionally cause hazy/oily 'overblue' milkiness in bright UV sunlight — always inspect in direct daylight."
+      },
+      {
+        "id": "dz_near_colorless",
+        "retail_label": "Near-Colorless (G–J)",
+        "trade_label": "G–J",
+        "grades": [
+          "G",
+          "H",
+          "I",
+          "J"
+        ],
+        "visualTintNote": "Face-up appears near-colorless to untrained eyes; subtle warmth becomes visible face-down through the pavilion (especially I–J in larger sizes or step cuts).",
+        "mountingNote": "G–H pairs seamlessly with white metals; I–J often looks brighter in yellow/rose gold or with Medium Blue fluorescence.",
+        "fluorescenceNote": "Medium to Strong Blue fluorescence in I–J often visually improves face-up whiteness in daylight (complementary blue counteracts pale yellow)."
+      },
+      {
+        "id": "dz_faint",
+        "retail_label": "Faint (K–M)",
+        "trade_label": "K–M",
+        "grades": [
+          "K",
+          "L",
+          "M"
+        ],
+        "visualTintNote": "Faint warm yellow, brown, or gray tint noticeable face-up in larger stones (>1 ct) and step cuts (emerald/asscher).",
+        "mountingNote": "Warm yellow or rose gold settings flatter K–M stones and historic antique cuts (Old Mine / Old European).",
+        "fluorescenceNote": "Blue fluorescence may make K–M stones appear 1–2 grades whiter under daylight UV."
+      },
+      {
+        "id": "dz_very_light",
+        "retail_label": "Very Light (N–R)",
+        "trade_label": "N–R",
+        "grades": [
+          "N",
+          "O",
+          "P",
+          "Q",
+          "R"
+        ],
+        "visualTintNote": "Clearly visible pale yellow or light brown tint both face-down and face-up; distinct warm vintage character.",
+        "mountingNote": "Yellow gold bezels and antique-style mountings complement warm bodycolor.",
+        "fluorescenceNote": "Check for Cape 415.5 nm absorption line in natural yellow-tinted Type Ia stones."
+      },
+      {
+        "id": "dz_light",
+        "retail_label": "Light (Transition to Fancy Color) (S–Z)",
+        "trade_label": "S–Z",
+        "grades": [
+          "S",
+          "T",
+          "U",
+          "V",
+          "W",
+          "X",
+          "Y",
+          "Z"
+        ],
+        "visualTintNote": "Obvious light yellow or brown tint face-up. Beyond Z (deeper saturation than the Z masterstone), diamonds transition into the GIA Fancy Color Diamond system (Fancy Light -> Fancy -> Fancy Intense -> Fancy Vivid).",
+        "mountingNote": "Compare directly in MineralAtlas Fancy Color Diamond Laboratory once color exceeds Z or exhibits non-yellow/brown hues (pink, blue, green, red).",
+        "fluorescenceNote": "Verify natural vs. HPHT/irradiated origin on strongly tinted yellow/brown stones."
+      }
+    ],
+    "clarityGrades": [
+      {
+        "grade": "FL",
+        "retail_label": "FL — Flawless",
+        "trade_label": "FL",
+        "criteria10x": "Zero internal inclusions and zero external blemishes visible to a skilled grader under 10× binocular magnification."
+      },
+      {
+        "grade": "IF",
+        "retail_label": "IF — Internally Flawless",
+        "trade_label": "IF",
+        "criteria10x": "Zero internal inclusions under 10×; only minor surface blemishes (polish lines, tiny naturals/extra facets) removable by minor repolishing."
+      },
+      {
+        "grade": "VVS1",
+        "retail_label": "VVS1 — Very, Very Slightly Included 1",
+        "trade_label": "VVS1",
+        "criteria10x": "Minute inclusions (pinpoints, faint needles/clouds) extremely difficult to locate under 10× — typically pavilion-only or near girdle edge."
+      },
+      {
+        "grade": "VVS2",
+        "retail_label": "VVS2 — Very, Very Slightly Included 2",
+        "trade_label": "VVS2",
+        "criteria10x": "Minute inclusions very difficult to locate under 10× (e.g., tiny pinpoint cluster or micro-feather visible from crown or pavilion)."
+      },
+      {
+        "grade": "VS1",
+        "retail_label": "VS1 — Very Slightly Included 1",
+        "trade_label": "VS1",
+        "criteria10x": "Minor inclusions (small crystals, feathers, clouds) difficult to see under 10×; essentially always eye-clean."
+      },
+      {
+        "grade": "VS2",
+        "retail_label": "VS2 — Very Slightly Included 2",
+        "trade_label": "VS2",
+        "criteria10x": "Minor inclusions somewhat easy to see under 10× (e.g., small crystal/feather under table); almost always eye-clean in brilliants."
+      },
+      {
+        "grade": "SI1",
+        "retail_label": "SI1 — Slightly Included 1",
+        "trade_label": "SI1",
+        "criteria10x": "Noticeable inclusions easy to see under 10×; often eye-clean face-up in round brilliants (less forgiving in step/emerald cuts)."
+      },
+      {
+        "grade": "SI2",
+        "retail_label": "SI2 — Slightly Included 2",
+        "trade_label": "SI2",
+        "criteria10x": "Very easy to see under 10×; may be faintly eye-visible face-up depending on relief, position (center table vs. bezel), and dark contrast."
+      },
+      {
+        "grade": "I1",
+        "retail_label": "I1 — Included 1",
+        "trade_label": "I1",
+        "criteria10x": "Obvious inclusions under 10× and typically visible to the unaided eye; minimal-to-moderate impact on brilliance or durability."
+      },
+      {
+        "grade": "I2",
+        "retail_label": "I2 — Included 2",
+        "trade_label": "I2",
+        "criteria10x": "Prominent eye-visible inclusions noticeably affecting transparency/brilliance or introducing moderate durability risk."
+      },
+      {
+        "grade": "I3",
+        "retail_label": "I3 — Included 3",
+        "trade_label": "I3",
+        "criteria10x": "Severe eye-visible inclusions and/or structural cleavages/feathers seriously compromising brilliance and structural durability."
+      }
+    ],
+    "cutGrades": [
+      "Excellent / Ideal",
+      "Very Good",
+      "Good",
+      "Antique / Old Cut",
+      "Guide me on best value"
+    ],
+    "fluorescence": [
+      "None",
+      "Faint",
+      "Medium Blue",
+      "Strong Blue",
+      "Unsure / Open"
+    ],
+    "fancy": {
+      "intensities": [
+        {
+          "id": "faint",
+          "retail_label": "Faint",
+          "trade_label": "Faint"
+        },
+        {
+          "id": "very_light",
+          "retail_label": "Very Light",
+          "trade_label": "VL"
+        },
+        {
+          "id": "light",
+          "retail_label": "Light",
+          "trade_label": "L"
+        },
+        {
+          "id": "fancy_light",
+          "retail_label": "Fancy Light",
+          "trade_label": "FL"
+        },
+        {
+          "id": "fancy",
+          "retail_label": "Fancy",
+          "trade_label": "F"
+        },
+        {
+          "id": "fancy_intense",
+          "retail_label": "Fancy Intense",
+          "trade_label": "FI"
+        },
+        {
+          "id": "fancy_vivid",
+          "retail_label": "Fancy Vivid",
+          "trade_label": "FV"
+        },
+        {
+          "id": "fancy_deep",
+          "retail_label": "Fancy Deep",
+          "trade_label": "FD"
+        },
+        {
+          "id": "fancy_dark",
+          "retail_label": "Fancy Dark",
+          "trade_label": "FDk"
+        }
+      ],
+      "hues": [
+        "Yellow",
+        "Pink",
+        "Blue",
+        "Green",
+        "Orange",
+        "Purple",
+        "Red",
+        "Brown / Champagne / Cognac",
+        "Gray",
+        "Chameleon / Olive",
+        "Black / White"
+      ],
+      "nomenclatureNote": "GIA colored diamond grades are assessed face-up under standardized daylight conditions; color origin (natural vs. treated/HPHT/irradiated) requires laboratory spectroscopy."
+    },
+    "antiqueCuts": [
+      {
+        "id": "cut_evo_old_mine",
+        "name": "Old Mine Cut (OMC)",
+        "dateRange": "c. 1720 – 1890"
+      },
+      {
+        "id": "cut_evo_old_european",
+        "name": "Old European Cut (OEC)",
+        "dateRange": "c. 1880 – 1930"
+      },
+      {
+        "id": "cut_evo_transitional",
+        "name": "Transitional Round Cut",
+        "dateRange": "c. 1919 – 1945"
+      },
+      {
+        "id": "cut_evo_step_deco",
+        "name": "Art Deco Step & Geometric Cuts (Emerald, Asscher, Baguette, French, Carré)",
+        "dateRange": "c. 1902 – 1940 (peak 1920s–30s)"
+      },
+      {
+        "id": "cut_evo_modern_brilliant",
+        "name": "Modern Round Brilliant & Contemporary Fancy Cuts",
+        "dateRange": "c. 1940 – Present"
+      }
+    ]
+  },
+  "gemstones": [
+    {
+      "id": "gem_ruby",
+      "retail_label": "Ruby",
+      "trade_label": "Ruby (Corundum)",
+      "species": "Corundum",
+      "tier": "Big Three",
+      "clarityType": "Type II",
+      "mohs": "9.0–9.0",
+      "commonTreatments": [
+        "Standard heat (H)",
+        "Flux-healed fractures (H(c)/F)",
+        "Lead-glass composite filling (F3/CE)",
+        "Lattice diffusion (U)"
+      ],
+      "classicOrigins": [
+        "Myanmar (Burma) (Mogok)",
+        "Myanmar (Burma) (Mong Hsu)",
+        "Mozambique (Montepuez)",
+        "Thailand / Cambodia (Chanthaburi / Trat & Pailin)",
+        "Tanzania (Winza)",
+        "Vietnam (Luc Yen)"
+      ],
+      "careHint": "Always check fractures under oblique lighting before ultrasonic/steam cleaning; glass-filled composites require warm soapy water only."
+    },
+    {
+      "id": "gem_blue_sapphire",
+      "retail_label": "Blue Sapphire",
+      "trade_label": "Blue Sapphire (Corundum)",
+      "species": "Corundum",
+      "tier": "Big Three",
+      "clarityType": "Type II",
+      "mohs": "9.0–9.0",
+      "commonTreatments": [
+        "Standard heat (H)",
+        "Titanium surface diffusion (U)",
+        "Beryllium lattice diffusion (U)",
+        "Fracture filling (rare)"
+      ],
+      "classicOrigins": [
+        "Myanmar (Burma) (Mogok)",
+        "Thailand / Cambodia (Chanthaburi / Trat & Pailin)",
+        "Tanzania (Winza)",
+        "India (Jammu & Kashmir) (Paddar Valley)",
+        "Sri Lanka (Ratnapura / Elahera)",
+        "Madagascar (Ilakaka, Didy & Bemainty)"
+      ],
+      "careHint": "Warm soapy water and soft brush are always safe; verify absence of glass filling or surface diffusion prior to repolishing."
+    },
+    {
+      "id": "gem_padparadscha",
+      "retail_label": "Padparadscha Sapphire",
+      "trade_label": "Padparadscha Sapphire",
+      "species": "Corundum",
+      "tier": "Big Three",
+      "clarityType": "Type II",
+      "mohs": "9.0–9.0",
+      "commonTreatments": [
+        "Standard heat (H)",
+        "Beryllium lattice diffusion (excluded from LMHC Padparadscha!)",
+        "Unstable irradiation (tenebrescent fade test required)"
+      ],
+      "classicOrigins": [
+        "Tanzania (Winza)",
+        "Sri Lanka (Ratnapura / Elahera)",
+        "Madagascar (Ilakaka, Didy & Bemainty)",
+        "Kenya (Tsavo / Taita-Taveta)"
+      ],
+      "careHint": "Avoid prolonged intense UV/sunlight on untested stones until color stability is verified by a laboratory."
+    },
+    {
+      "id": "gem_fancy_sapphire",
+      "retail_label": "Fancy Sapphire (Pink, Yellow, Teal, Purple)",
+      "trade_label": "Fancy Sapphire (Corundum)",
+      "species": "Corundum",
+      "tier": "Big Three",
+      "clarityType": "Type II",
+      "mohs": "9.0–9.0",
+      "commonTreatments": [
+        "Standard heat (H)",
+        "Beryllium diffusion (especially yellow/orange)",
+        "Irradiation (unstable yellow)"
+      ],
+      "classicOrigins": [
+        "Tanzania (Winza)",
+        "Sri Lanka (Ratnapura / Elahera)",
+        "Kenya (Tsavo / Taita-Taveta)"
+      ],
+      "careHint": "Routine warm soapy water; avoid torch heat on uncertified yellow/orange sapphires."
+    },
+    {
+      "id": "gem_emerald",
+      "retail_label": "Emerald",
+      "trade_label": "Emerald (Beryl)",
+      "species": "Beryl",
+      "tier": "Big Three",
+      "clarityType": "Type III",
+      "mohs": "7.5–8.0",
+      "commonTreatments": [
+        "Clarity enhancement with cedarwood oil (F/Minor-Significant)",
+        "Resin/polymer filling (Opticon, ExCel, Permasafe)",
+        "Dyed oil (unacceptable without explicit disclosure)"
+      ],
+      "classicOrigins": [
+        "Colombia (Muzo, Chivor & Coscuez)",
+        "Zambia (Kafubu Area)",
+        "Brazil (Bahia, Itabira & Goiás)",
+        "Afghanistan (Panjshir Valley)",
+        "Ethiopia (Shakiso)",
+        "Zimbabwe (Sandawana)"
+      ],
+      "careHint": "Clean strictly with lukewarm water, mild soap, and a soft brush. Disclose filler type & extent (None / Insignificant / Minor / Moderate / Significant)."
+    },
+    {
+      "id": "gem_alexandrite",
+      "retail_label": "Alexandrite (Color-Change)",
+      "trade_label": "Alexandrite (Chrysoberyl)",
+      "species": "Chrysoberyl",
+      "tier": "Collector & Rare",
+      "clarityType": "Type II",
+      "mohs": "8.5–8.5",
+      "commonTreatments": [
+        "Typically untreated (beware Czochralski / flux synthetic alexandrite & color-change synthetic sapphire)"
+      ],
+      "classicOrigins": [
+        "Sri Lanka (Ratnapura / Elahera)",
+        "Russia (Ural Mountains)",
+        "Brazil (Hematita)"
+      ],
+      "careHint": "Warm soapy water; verify natural vs. pulled/flux synthetic by microscopic growth zoning & trace-element testing."
+    },
+    {
+      "id": "gem_cats_eye_chrysoberyl",
+      "retail_label": "Cat's Eye Chrysoberyl",
+      "trade_label": "Cymophane / Cat's Eye Chrysoberyl",
+      "species": "Chrysoberyl",
+      "tier": "Collector & Rare",
+      "clarityType": "Type II/III (silk required)",
+      "mohs": "8.5–8.5",
+      "commonTreatments": [
+        "Usually untreated (rare irradiation to darken greenish-yellow)"
+      ],
+      "classicOrigins": [
+        "Sri Lanka (Ratnapura / Elahera)"
+      ],
+      "careHint": "Evaluate under single pin-point light source for crisp single eye and classic milk-and-honey side illumination."
+    },
+    {
+      "id": "gem_paraiba",
+      "retail_label": "Paraíba Tourmaline",
+      "trade_label": "Paraíba (Cuprian Tourmaline)",
+      "species": "Tourmaline",
+      "tier": "Collector & Rare",
+      "clarityType": "Type II/III",
+      "mohs": "7.0–7.5",
+      "commonTreatments": [
+        "Routine low-temperature heat (H) to reduce purple Mn3+ component and reveal pure neon blue-green",
+        "Occasional clarity filling"
+      ],
+      "classicOrigins": [
+        "Brazil (São José da Batalha)",
+        "Mozambique (Mavuco)",
+        "Nigeria (Oyo State)",
+        "Namibia (Kunene River & Erongo)"
+      ],
+      "careHint": "Warm soapy water only; obtain laboratory confirmation of copper chromophore (Cu) for Paraíba designation."
+    },
+    {
+      "id": "gem_spinel",
+      "retail_label": "Spinel (Red, Pink, Cobalt, Lavender)",
+      "trade_label": "Spinel (Red / Jedi / Cobalt)",
+      "species": "Spinel",
+      "tier": "Collector & Rare",
+      "clarityType": "Type II",
+      "mohs": "8.0–8.0",
+      "commonTreatments": [
+        "Mostly untreated; occasional low-temperature heating (detectable by photoluminescence widening)",
+        "Flame-fusion & flux synthetics common"
+      ],
+      "classicOrigins": [
+        "Myanmar (Burma) (Mogok)",
+        "Vietnam (Luc Yen)",
+        "Sri Lanka (Ratnapura / Elahera)",
+        "Tanzania (Mahenge)",
+        "Tajikistan (Kuhi-i-Lal)"
+      ],
+      "careHint": "Warm soapy water; check octahedral inclusions & PL spectra when high-value untreated red/pink/cobalt spinel is suspected."
+    },
+    {
+      "id": "gem_spinel_cobalt",
+      "retail_label": "Cobalt-Blue Spinel",
+      "trade_label": "Cobalt-Blue Spinel",
+      "species": "Spinel",
+      "tier": "Collector & Rare",
+      "clarityType": "Type II",
+      "mohs": "8.0–8.0",
+      "commonTreatments": [
+        "Untreated (heavily imitated by flame-fusion cobalt synthetic spinel & Co-diffused spinel!)"
+      ],
+      "classicOrigins": [
+        "Myanmar (Burma) (Mogok)",
+        "Sri Lanka (Ratnapura / Elahera)"
+      ],
+      "careHint": "Warm soapy water; lab verification mandatory on vivid cobalt blue spinel to exclude flame-fusion synthesis & cobalt diffusion."
+    },
+    {
+      "id": "gem_jadeite",
+      "retail_label": "Jadeite Jade (Imperial, Lavender, Ice)",
+      "trade_label": "Jadeite Jade (Type A/B/C)",
+      "species": "Jadeite (Pyroxene)",
+      "tier": "Collector & Rare",
+      "clarityType": "Translucent to Opaque",
+      "mohs": "6.5–7.0",
+      "commonTreatments": [
+        "Type A: Untreated (surface wax polish only)",
+        "Type B: Acid-bleached + polymer impregnated",
+        "Type C: Dyed",
+        "Type B+C: Bleached, impregnated & dyed"
+      ],
+      "classicOrigins": [
+        "Myanmar (Burma) (Hpakan)"
+      ],
+      "careHint": "Warm soapy water; always require FTIR verification of Type A status on valuable Imperial/fine jadeite."
+    },
+    {
+      "id": "gem_opal",
+      "retail_label": "Precious Opal (Black, White, Boulder, Fire)",
+      "trade_label": "Precious Opal (AU / Welo / MX)",
+      "species": "Opal",
+      "tier": "Collector & Rare",
+      "clarityType": "Translucent to Opaque (Transparent Fire/Crystal)",
+      "mohs": "5.5–6.5",
+      "commonTreatments": [
+        "Doublets & triplets (assembled stones)",
+        "Smoke & sugar-acid treatment (blackening)",
+        "Impregnation (wax/resin/polymer)",
+        "Gilson/Kyocera synthetics"
+      ],
+      "classicOrigins": [
+        "Ethiopia (Welo)"
+      ],
+      "careHint": "Clean gently with damp soft cloth ONLY; never soak Ethiopian hydrophane opal in soapy water, oils, or ultrasonic cleaners."
+    },
+    {
+      "id": "gem_tsavorite",
+      "retail_label": "Tsavorite Garnet (Vivid Green)",
+      "trade_label": "Tsavorite (Green Grossular)",
+      "species": "Grossular Garnet",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type II",
+      "mohs": "7.0–7.5",
+      "commonTreatments": [
+        "Almost universally untreated (major market appeal)"
+      ],
+      "classicOrigins": [
+        "Tanzania (Merelani Hills)",
+        "Kenya (Tsavo / Taita-Taveta)"
+      ],
+      "careHint": "Warm soapy water; accepted CIBJO variety name for green grossular garnet."
+    },
+    {
+      "id": "gem_demantoid",
+      "retail_label": "Demantoid Garnet (Russian / African)",
+      "trade_label": "Demantoid (Andradite)",
+      "species": "Andradite Garnet",
+      "tier": "Collector & Rare",
+      "clarityType": "Type II",
+      "mohs": "6.5–7.0",
+      "commonTreatments": [
+        "Occasional low-temperature heat (Russia/Madagascar to reduce brownish tint)"
+      ],
+      "classicOrigins": [
+        "Madagascar (Ilakaka, Didy & Bemainty)",
+        "Russia (Ural Mountains)",
+        "Namibia (Kunene River & Erongo)"
+      ],
+      "careHint": "Lukewarm soapy water and soft brush only."
+    },
+    {
+      "id": "gem_mandarin_spessartine",
+      "retail_label": "Mandarin Garnet (Spessartine)",
+      "trade_label": "Mandarin Spessartine Garnet",
+      "species": "Spessartine Garnet",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type II",
+      "mohs": "7.0–7.5",
+      "commonTreatments": [
+        "Untreated"
+      ],
+      "classicOrigins": [],
+      "careHint": "Warm soapy water and soft brush."
+    },
+    {
+      "id": "gem_tanzanite",
+      "retail_label": "Tanzanite",
+      "trade_label": "Tanzanite (Blue-Violet Zoisite)",
+      "species": "Zoisite",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I",
+      "mohs": "6.0–6.5",
+      "commonTreatments": [
+        "Routine heat (H, ~500°C) removes brown axis — permanent & standard",
+        "Rare surface coating on pale stones"
+      ],
+      "classicOrigins": [
+        "Tanzania (Merelani Hills)"
+      ],
+      "careHint": "Lukewarm soapy water and soft brush only."
+    },
+    {
+      "id": "gem_aquamarine",
+      "retail_label": "Aquamarine",
+      "trade_label": "Aquamarine (Beryl)",
+      "species": "Beryl",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I",
+      "mohs": "7.5–8.0",
+      "commonTreatments": [
+        "Low-temperature heat (H) to remove greenish-yellow component (routine & permanent)"
+      ],
+      "classicOrigins": [
+        "Mozambique (Mavuco)",
+        "Nigeria (Oyo State)"
+      ],
+      "careHint": "Warm soapy water; check for heavily included hollow-tube stones before ultrasonic."
+    },
+    {
+      "id": "gem_morganite",
+      "retail_label": "Morganite",
+      "trade_label": "Morganite (Pink Beryl)",
+      "species": "Beryl",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I",
+      "mohs": "7.5–8.0",
+      "commonTreatments": [
+        "Routine low-temperature heat (H) to shift peach/orange toward purer pink",
+        "Irradiation (rare)"
+      ],
+      "classicOrigins": [
+        "Mozambique (Mavuco)"
+      ],
+      "careHint": "Keep clean with warm soapy water because low refractive index collects skin oils rapidly."
+    },
+    {
+      "id": "gem_rubellite",
+      "retail_label": "Rubellite & Pink Tourmaline",
+      "trade_label": "Rubellite / Pink Tourmaline",
+      "species": "Tourmaline",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type III (Rubellite) / Type II (Pink)",
+      "mohs": "7.0–7.5",
+      "commonTreatments": [
+        "Irradiation & low-temperature heating (routine)",
+        "Occasional clarity enhancement of fractures"
+      ],
+      "classicOrigins": [],
+      "careHint": "Warm soapy water and soft brush only."
+    },
+    {
+      "id": "gem_indicolite",
+      "retail_label": "Indicolite, Chrome & Bi-Color Tourmaline",
+      "trade_label": "Indicolite / Chrome Tourmaline",
+      "species": "Tourmaline",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type II",
+      "mohs": "7.0–7.5",
+      "commonTreatments": [
+        "Low-temperature heating to lighten overly dark blue/green stones"
+      ],
+      "classicOrigins": [],
+      "careHint": "Lukewarm soapy water and soft cloth only."
+    },
+    {
+      "id": "gem_imperial_topaz",
+      "retail_label": "Imperial Topaz (Sherry, Golden, Pink)",
+      "trade_label": "Imperial Topaz (Precious)",
+      "species": "Topaz",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I",
+      "mohs": "8.0–8.0",
+      "commonTreatments": [
+        "Low-temperature heat (to turn brownish-yellow Cr-bearing topaz into pink — permanent)",
+        "Avoid confusion with unstable irradiated brown topaz"
+      ],
+      "classicOrigins": [
+        "Brazil (Ouro Preto)"
+      ],
+      "careHint": "Lukewarm soapy water only; never use ultrasonic or steam."
+    },
+    {
+      "id": "gem_peridot",
+      "retail_label": "Peridot",
+      "trade_label": "Peridot (Gem Olivine)",
+      "species": "Forsterite–Fayalite",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I/II",
+      "mohs": "6.5–7.0",
+      "commonTreatments": [
+        "Untreated (minor fracture filling rare)"
+      ],
+      "classicOrigins": [
+        "Myanmar (Burma) (Mogok)"
+      ],
+      "careHint": "Warm soapy water and soft brush only."
+    },
+    {
+      "id": "gem_zircon",
+      "retail_label": "Natural Zircon (Blue, Golden, White)",
+      "trade_label": "Natural Zircon",
+      "species": "Zircon",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I",
+      "mohs": "6.5–7.5",
+      "commonTreatments": [
+        "Routine heat (H) turns reddish-brown rough into bright blue or colorless (may partially revert under UV/heat)"
+      ],
+      "classicOrigins": [],
+      "careHint": "Warm soapy water; store individually wrapped to prevent paper wear."
+    },
+    {
+      "id": "gem_kunzite",
+      "retail_label": "Kunzite",
+      "trade_label": "Kunzite (Spodumene)",
+      "species": "Spodumene",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Type I",
+      "mohs": "6.5–7.0",
+      "commonTreatments": [
+        "Routine irradiation + gentle heat (deepens pink — can fade in strong sunlight!)"
+      ],
+      "classicOrigins": [],
+      "careHint": "Store in dark box; lukewarm soapy water only."
+    },
+    {
+      "id": "gem_moonstone",
+      "retail_label": "Moonstone (Blue Sheen / Adularia)",
+      "trade_label": "Adularia Moonstone",
+      "species": "Feldspar",
+      "tier": "Fine Colored Stones",
+      "clarityType": "Translucent to Transparent",
+      "mohs": "6.0–6.5",
+      "commonTreatments": [
+        "Untreated (beware synthetic opalite glass imitations)"
+      ],
+      "classicOrigins": [],
+      "careHint": "Lukewarm soapy water and soft cloth only."
+    },
+    {
+      "id": "gem_amethyst",
+      "retail_label": "Amethyst",
+      "trade_label": "Amethyst (Quartz)",
+      "species": "Quartz",
+      "tier": "Classic & Ornamental",
+      "clarityType": "Type I/II",
+      "mohs": "7.0–7.0",
+      "commonTreatments": [
+        "Heat (turns into citrine or prasiolite)",
+        "Hydrothermal synthetic amethyst (very common — check Brazil-law twinning & FTIR 3595 cm-1)"
+      ],
+      "classicOrigins": [],
+      "careHint": "Warm soapy water; store away from direct sunlit window displays."
+    },
+    {
+      "id": "gem_citrine_ametrine",
+      "retail_label": "Citrine & Ametrine",
+      "trade_label": "Citrine / Ametrine (Quartz)",
+      "species": "Quartz",
+      "tier": "Classic & Ornamental",
+      "clarityType": "Type I",
+      "mohs": "7.0–7.0",
+      "commonTreatments": [
+        "Heat-treated amethyst (majority of commercial citrine — disclose)",
+        "Hydrothermal synthetic citrine & ametrine"
+      ],
+      "classicOrigins": [],
+      "careHint": "Warm soapy water and soft brush."
+    },
+    {
+      "id": "gem_turquoise",
+      "retail_label": "Turquoise (Persian / Sleeping Beauty)",
+      "trade_label": "Turquoise",
+      "species": "Turquoise",
+      "tier": "Classic & Ornamental",
+      "clarityType": "Opaque",
+      "mohs": "5.0–6.0",
+      "commonTreatments": [
+        "Stabilization (polymer/resin — very common, permanent)",
+        "Zachery treatment (potassium enrichment)",
+        "Dyeing",
+        "Reconstituted/chalk powder"
+      ],
+      "classicOrigins": [
+        "Iran (Persia) (Nishapur)"
+      ],
+      "careHint": "Wipe dry with soft cloth after wearing; avoid perfumes, soap soaking, ultrasonic, and steam."
+    },
+    {
+      "id": "gem_lapis_lazuli",
+      "retail_label": "Lapis Lazuli",
+      "trade_label": "Lapis Lazuli (Badakhshan)",
+      "species": "Rock (Lazurite + Calcite + Pyrite)",
+      "tier": "Classic & Ornamental",
+      "clarityType": "Opaque",
+      "mohs": "5.0–6.0",
+      "commonTreatments": [
+        "Dyeing (to hide white calcite — test gently with hidden acetone swab in lab)",
+        "Wax/polymer impregnation",
+        "Gilson synthetic lapis"
+      ],
+      "classicOrigins": [
+        "Afghanistan (Sar-e-Sang)"
+      ],
+      "careHint": "Wipe with damp soft cloth only; keep away from acids, soap buildup, and ultrasonic."
+    },
+    {
+      "id": "gem_coral",
+      "retail_label": "Precious Coral (Oxblood, Angel Skin)",
+      "trade_label": "Precious Coral (Corallium)",
+      "species": "Calcareous / Conchiolin Organic",
+      "tier": "Organic",
+      "clarityType": "Opaque",
+      "mohs": "3.0–4.0",
+      "commonTreatments": [
+        "Dyeing (sponge/bamboo coral dyed red)",
+        "Bleaching",
+        "Waxing / polymer impregnation",
+        "Gilson imitation coral"
+      ],
+      "classicOrigins": [],
+      "careHint": "Wipe gently with damp cloth after wearing; store separately."
+    },
+    {
+      "id": "gem_pearl_ref",
+      "retail_label": "Natural or Cultured Pearl",
+      "trade_label": "Pearl (Natural / South Sea / Akoya / Tahitian)",
+      "species": "Biogenic Calcium Carbonate",
+      "tier": "Organic",
+      "clarityType": "Opaque",
+      "mohs": "2.5–4.5",
+      "commonTreatments": [
+        "Bleaching",
+        "Maeshori luster enhancement",
+        "Dyeing / silver-nitrate blackening",
+        "Irradiation"
+      ],
+      "classicOrigins": [],
+      "careHint": "Wipe with soft damp cloth after every wear; restring silk strands periodically. Cross-linked directly to MineralAtlas Pearl Laboratory."
+    }
+  ],
+  "phenomena": [
+    {
+      "id": "ph_asterism",
+      "name": "Asterism (4-, 6- & 12-Ray Stars)",
+      "classicGems": [
+        "Star Ruby",
+        "Star Sapphire",
+        "Star Rose Quartz",
+        "Star Almandine Garnet (4/6-ray)"
+      ]
+    },
+    {
+      "id": "ph_chatoyancy",
+      "name": "Chatoyancy (Cat's Eye Effect)",
+      "classicGems": [
+        "Cat's Eye Chrysoberyl (Cymophane)",
+        "Tiger's Eye / Hawk's Eye",
+        "Cat's Eye Tourmaline",
+        "Cat's Eye Apatite"
+      ]
+    },
+    {
+      "id": "ph_color_change",
+      "name": "Color Change (Alexandrite Effect)",
+      "classicGems": [
+        "Alexandrite (Chrysoberyl)",
+        "Color-Change Garnet (Pyrope–Spessartine)",
+        "Color-Change Sapphire",
+        "Color-Change Diaspore (Zultanite)"
+      ]
+    },
+    {
+      "id": "ph_play_of_color",
+      "name": "Play-of-Color (Opalescence / Diffraction)",
+      "classicGems": [
+        "Australian Black / White / Boulder Opal",
+        "Ethiopian Welo Opal",
+        "Mexican Fire Opal (play-of-color)"
+      ]
+    },
+    {
+      "id": "ph_adularescence",
+      "name": "Adularescence (Floating Moonstone Sheen)",
+      "classicGems": [
+        "Orthoclase Moonstone (Adularia)",
+        "Rainbow Moonstone (Transparent Labradorite)"
+      ]
+    },
+    {
+      "id": "ph_labradorescence",
+      "name": "Labradorescence (Schiller Interference)",
+      "classicGems": [
+        "Labradorite",
+        "Spectrolite (Finland)",
+        "Rainbow Moonstone (White Labradorite)"
+      ]
+    },
+    {
+      "id": "ph_aventurescence",
+      "name": "Aventurescence (Metallic Spangle)",
+      "classicGems": [
+        "Oregon Copper Sunstone",
+        "Hematite Sunstone",
+        "Aventurine Quartz",
+        "Bloodshot Iolite"
+      ]
+    },
+    {
+      "id": "ph_iridescence_orient",
+      "name": "Iridescence & Pearl Orient",
+      "classicGems": [
+        "Natural & Cultured Pearls (Orient)",
+        "Ammolite",
+        "Fire Agate",
+        "Iris Quartz / Rainbow Obsidian"
+      ]
+    }
+  ],
+  "metals": [
+    {
+      "id": "pt950",
+      "retail_label": "Platinum (Pt950 / Pt900)",
+      "trade_label": "PT950 / PT900"
+    },
+    {
+      "id": "18k_yellow",
+      "retail_label": "18K Yellow Gold (750)",
+      "trade_label": "18KY / 750"
+    },
+    {
+      "id": "18k_white",
+      "retail_label": "18K White Gold (750)",
+      "trade_label": "18KW / 750"
+    },
+    {
+      "id": "18k_rose",
+      "retail_label": "18K Rose Gold (750)",
+      "trade_label": "18KR / 750"
+    },
+    {
+      "id": "14k_gold",
+      "retail_label": "14K Gold — Yellow / White / Rose (585)",
+      "trade_label": "14K / 585"
+    },
+    {
+      "id": "22k_24k",
+      "retail_label": "22K / 24K High-Karat Gold (916 / 999)",
+      "trade_label": "22K–24K (916/999)"
+    },
+    {
+      "id": "two_tone",
+      "retail_label": "Platinum & Gold Two-Tone (Antique / Signed)",
+      "trade_label": "PT / 18K Two-Tone"
+    },
+    {
+      "id": "silver_palladium",
+      "retail_label": "Sterling Silver (925) / Palladium",
+      "trade_label": "925 Ag / Pd950"
+    },
+    {
+      "id": "unsure",
+      "retail_label": "Unsure / Unmarked",
+      "trade_label": "Unmarked / TBD"
+    }
+  ],
+  "purityStamps": [
+    {
+      "stamp": "999 / 24K / 999.9",
+      "metal": "Gold / Silver",
+      "nominal": "99.9% pure",
+      "note": "Verify metal type — 999 alone can mark fine gold or fine silver."
+    },
+    {
+      "stamp": "916 / 22K",
+      "metal": "Gold",
+      "nominal": "91.67% Au",
+      "note": "Common in India (BIS 916), Middle East, UK sovereign jewelry."
+    },
+    {
+      "stamp": "875 / 21K",
+      "metal": "Gold (or 84 Zolotnik Ag)",
+      "nominal": "87.5% precious metal",
+      "note": "Common Gulf/Iranian 21K gold; also Russian 875 silver post-1927."
+    },
+    {
+      "stamp": "750 / 18K / 72",
+      "metal": "Gold",
+      "nominal": "75.0% Au",
+      "note": "International luxury gold standard; '72' in Imperial Russia."
+    },
+    {
+      "stamp": "585 / 583 / 14K / 56",
+      "metal": "Gold",
+      "nominal": "58.3–58.5% Au",
+      "note": "US/European 14K; '56' in Imperial Russia; '583' in Soviet/vintage US."
+    },
+    {
+      "stamp": "417 / 10K",
+      "metal": "Gold",
+      "nominal": "41.7% Au",
+      "note": "North American commercial gold standard."
+    },
+    {
+      "stamp": "375 / 9K",
+      "metal": "Gold",
+      "nominal": "37.5% Au",
+      "note": "UK, Commonwealth & European 9K gold."
+    },
+    {
+      "stamp": "333 / 8K",
+      "metal": "Gold",
+      "nominal": "33.3% Au",
+      "note": "Germany & Central Europe; not legally 'gold' in UK/France."
+    },
+    {
+      "stamp": "925 / STERLING / STER",
+      "metal": "Silver",
+      "nominal": "92.5% Ag",
+      "note": "Global sterling standard. Counterfeit plated base metal is frequently stamped 925!"
+    },
+    {
+      "stamp": "958 / BRITANNIA",
+      "metal": "Silver",
+      "nominal": "95.84% Ag",
+      "note": "Higher-purity British silver standard."
+    },
+    {
+      "stamp": "900 / COIN",
+      "metal": "Silver",
+      "nominal": "90.0% Ag",
+      "note": "Historical coin silver (19th c. US/Europe)."
+    },
+    {
+      "stamp": "800 / 830 / 835",
+      "metal": "Silver",
+      "nominal": "80.0–83.5% Ag",
+      "note": "Continental European & Scandinavian silver."
+    },
+    {
+      "stamp": "Pt950 / PLAT / 950",
+      "metal": "Platinum",
+      "nominal": "95.0% Pt",
+      "note": "Standard fine platinum; in US FTC, 'Platinum' alone requires ≥950‰ Pt."
+    },
+    {
+      "stamp": "Pt900 / 900Pt / 10% IRID PLAT",
+      "metal": "Platinum",
+      "nominal": "90.0% Pt + 10% Ir",
+      "note": "Classic antique/vintage US/French platinum."
+    },
+    {
+      "stamp": "Pd950 / 950 Pd / Pd500",
+      "metal": "Palladium",
+      "nominal": "95.0% or 50.0% Pd",
+      "note": "Light platinum-group metal; verify via XRF/SG vs. white gold."
+    },
+    {
+      "stamp": "1/20 14K GF / RGP / HGE / EP",
+      "metal": "Layered / Plated (NOT Solid)",
+      "nominal": "Bonded or electroplated skin",
+      "note": "GF = ≥5% by weight gold mechanically bonded; RGP = <5%; HGE/EP = thin electroplate. Value is NOT solid karat gold!"
+    }
+  ],
+  "periods": [
+    {
+      "id": "georgian",
+      "name": "Georgian",
+      "dateDisplay": "1714 – 1837"
+    },
+    {
+      "id": "early_romantic",
+      "name": "Early / Romantic",
+      "dateDisplay": "1837 – c. 1860"
+    },
+    {
+      "id": "grand_high_victorian",
+      "name": "Grand / High Victorian",
+      "dateDisplay": "1860 – 1885"
+    },
+    {
+      "id": "late_aesthetic",
+      "name": "Late / Aesthetic",
+      "dateDisplay": "1885 – 1901"
+    },
+    {
+      "id": "arts_crafts",
+      "name": "Arts & Crafts",
+      "dateDisplay": "Artistic Movements (1880 – 1915)"
+    },
+    {
+      "id": "art_nouveau",
+      "name": "Art Nouveau",
+      "dateDisplay": "Artistic Movements (1880 – 1915)"
+    },
+    {
+      "id": "belle_poque_edwardian",
+      "name": "Belle Époque / Edwardian",
+      "dateDisplay": "Artistic Movements (1880 – 1915)"
+    },
+    {
+      "id": "art_deco",
+      "name": "Art Deco",
+      "dateDisplay": "Modern Eras (1918 – Present)"
+    },
+    {
+      "id": "retro_wwii",
+      "name": "Retro / WWII",
+      "dateDisplay": "Modern Eras (1918 – Present)"
+    },
+    {
+      "id": "mid_century_modern",
+      "name": "Mid-Century Modern",
+      "dateDisplay": "Modern Eras (1918 – Present)"
+    },
+    {
+      "id": "space_age_pop_bohemian",
+      "name": "Space-Age / Pop / Bohemian",
+      "dateDisplay": "Modern Eras (1918 – Present)"
+    },
+    {
+      "id": "postmodern_power_jewelry",
+      "name": "Postmodern / Power Jewelry",
+      "dateDisplay": "Modern Eras (1918 – Present)"
+    },
+    {
+      "id": "contemporary",
+      "name": "Contemporary",
+      "dateDisplay": "2000 – Present"
+    }
+  ],
+  "signedHouses": [
+    {
+      "id": "house_castellani",
+      "name": "Castellani",
+      "activePeriod": "1814 – 1930",
+      "hallmarkNotes": "Interlocking double 'C' maker's mark."
+    },
+    {
+      "id": "house_giuliano",
+      "name": "Carlo & Arthur Giuliano",
+      "activePeriod": "1860 – 1914",
+      "hallmarkNotes": "Oval cartouche stamped 'C·G' or 'C&A·G'."
+    },
+    {
+      "id": "house_tiffany",
+      "name": "Tiffany & Co.",
+      "activePeriod": "1837 – Present",
+      "hallmarkNotes": "Signed 'TIFFANY & CO.' with fineness/metal stamps."
+    },
+    {
+      "id": "house_lalique",
+      "name": "René Lalique",
+      "activePeriod": "1885 – 1912 (Jewelry)",
+      "hallmarkNotes": "Stamped 'LALIQUE' with French eagle's head & lozenge mark."
+    },
+    {
+      "id": "house_faberge",
+      "name": "House of Fabergé",
+      "activePeriod": "1842 – 1918",
+      "hallmarkNotes": "Cyrillic 'ФАБЕРЖЕ' / 'KF' with workmaster initials (Perkhin, Wigström, Holmström) & 56/72 zolotnik marks."
+    },
+    {
+      "id": "house_cartier",
+      "name": "Cartier",
+      "activePeriod": "1847 – Present",
+      "hallmarkNotes": "Signed 'Cartier' (Paris/London/NY) with individual workshop serial numbers & French dog/eagle heads."
+    },
+    {
+      "id": "house_vca",
+      "name": "Van Cleef & Arpels",
+      "activePeriod": "1906 – Present",
+      "hallmarkNotes": "Signed 'Van Cleef & Arpels' or 'VCA' with numbered production records & French hallmarks."
+    },
+    {
+      "id": "house_boucheron",
+      "name": "Boucheron",
+      "activePeriod": "1858 – Present",
+      "hallmarkNotes": "Signed 'Boucheron Paris' with French maker lozenge."
+    },
+    {
+      "id": "house_chaumet",
+      "name": "Chaumet",
+      "activePeriod": "1780 – Present",
+      "hallmarkNotes": "Historical Nitot / Fossin / Morel / Joseph Chaumet signatures & French assay marks."
+    },
+    {
+      "id": "house_bulgari",
+      "name": "Bulgari (Bvlgari)",
+      "activePeriod": "1884 – Present",
+      "hallmarkNotes": "Signed 'BVLGARI' with Italian 750 & provincial assay stamps."
+    },
+    {
+      "id": "house_winston",
+      "name": "Harry Winston",
+      "activePeriod": "1932 – Present",
+      "hallmarkNotes": "Signed 'Winston' / 'HW' with PT950/PLAT stamps."
+    },
+    {
+      "id": "house_belperron",
+      "name": "Suzanne Belperron",
+      "activePeriod": "1919 – 1974",
+      "hallmarkNotes": "Generally unsigned; authentic works often carry Groëné et Darde or Darde et Fils French workshop marks."
+    },
+    {
+      "id": "house_boivin",
+      "name": "Maison René Boivin",
+      "activePeriod": "1890 – 1991",
+      "hallmarkNotes": "Frequently unsigned; verified via archive drawings & French workshop hallmarks."
+    },
+    {
+      "id": "house_webb",
+      "name": "David Webb",
+      "activePeriod": "1948 – Present",
+      "hallmarkNotes": "Signed 'WEBB' or 'DAVID WEBB' with 18K/PLAT marks."
+    }
+  ]
+}

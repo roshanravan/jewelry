@@ -1,0 +1,26 @@
+name = "rayan-gems-concierge"
+main = "worker.js"
+compatibility_date = "2025-10-01"
+
+# Bundle editable concierge-brain/*.md files directly at deploy time
+# (zero GitHub runtime latency or rate limits; editing .md in GitHub triggers auto-redeploy)
+[[rules]]
+type = "Text"
+globs = ["../concierge-brain/*.md"]
+fallthrough = true
+
+[vars]
+# Plaintext non-secret defaults (override anytime in Cloudflare Dashboard -> Variables and Secrets)
+ALLOWED_ORIGIN = "https://roshanravan.omg.lol"
+RECIPIENT_EMAIL = "rayan.gems.inc@gmail.com"
+SENDER_EMAIL = "Rayan Gems Concierge <onboarding@resend.dev>"
+AI_PROVIDER = "gemini"
+GEMINI_MODEL = "gemini-2.5-flash"
+OPENAI_MODEL = "gpt-4o-mini"
+
+# ==============================================================================
+# ENCRYPTED SECRETS (SET IN CLOUDFLARE DASHBOARD — NEVER COMMIT HERE):
+#   - RESEND_API_KEY   (required for /api/submit email + attachment delivery)
+#   - GEMINI_API_KEY   (optional, used when AI_PROVIDER = "gemini")
+#   - OPENAI_API_KEY   (optional, used when AI_PROVIDER = "openai")
+# ==============================================================================

@@ -1,0 +1,159 @@
+{
+  "schema": "rayan.concierge.labs.v1",
+  "source": "Extracted from MineralAtlas trade_color_terms.json & MultiLabComparatorEngine.kt",
+  "generatedUtc": "2026-12-25T15:11:19Z",
+  "labs": [
+    {
+      "code": "GIA",
+      "retail_label": "GIA — Gemological Institute of America",
+      "trade_label": "GIA",
+      "specialties": [
+        "Diamonds",
+        "Fancy Color Diamonds",
+        "Colored Gemstones",
+        "Pearls"
+      ],
+      "reportNumberHint": "Typically 10 digits (e.g., 2141438171 or 6482190345)",
+      "reportPattern": "^\\d{8,12}$",
+      "preVerifyNote": "Rayan Gems can pre-verify GIA report numbers via GIA Report Check prior to consultation.",
+      "tradeColorStance": "Conservative / Auxiliary Comment",
+      "unheatedRule": "Color callouts (e.g., Pigeon's Blood, Royal Blue) issued only for natural top-color gems without foreign residue; treatment disclosed separately.",
+      "originRule": "Explicitly separates trade color callout from geographic origin report."
+    },
+    {
+      "code": "AGL",
+      "retail_label": "AGL — American Gemological Laboratories (NYC)",
+      "trade_label": "AGL",
+      "specialties": [
+        "Colored Gemstones",
+        "Origin Reports",
+        "Emerald Clarity Enhancement"
+      ],
+      "reportNumberHint": "Often CS / 10xxxxx or Prestige report code (e.g., 1123456 or CS 80123)",
+      "reportPattern": "^[A-Za-z0-9\\-\\s]{5,18}$",
+      "preVerifyNote": "AGL Prestige & GemBrief reports provide highly regarded NY colored-stone origin & treatment stability analysis.",
+      "tradeColorStance": "Objective / Avoids Poetic Trade Labels",
+      "unheatedRule": "Focuses on transparent numeric/descriptive color grading and explicit clarity/heat enhancement stability codes.",
+      "originRule": "Origin determination reported independently on Prestige/Origin reports."
+    },
+    {
+      "code": "GRS",
+      "retail_label": "GRS — GemResearch Swisslab",
+      "trade_label": "GRS",
+      "specialties": [
+        "Ruby",
+        "Sapphire",
+        "Emerald",
+        "Paraíba",
+        "Spinel"
+      ],
+      "reportNumberHint": "Format GRSYYYY-MMXXXX (e.g., GRS2024-081234)",
+      "reportPattern": "^(GRS)?\\d{4}[\\-\\s]?\\d{4,8}$",
+      "preVerifyNote": "GRS reports distinguish unheated vs. heated stones and issue GRS-type color designations (e.g., Pigeon's Blood, Royal Blue).",
+      "tradeColorStance": "Inclusive / Pioneered GRS-Type Callouts",
+      "unheatedRule": "Allows standard heat-treated rubies/sapphires with separate treatment disclosure (distinguishing unheated vs. heated).",
+      "originRule": "Applies color-driven 'GRS-type' designations across multiple geographic origins (e.g., Myanmar & Mozambique)."
+    },
+    {
+      "code": "SSEF",
+      "retail_label": "SSEF — Swiss Gemmological Institute",
+      "trade_label": "SSEF",
+      "specialties": [
+        "Important Colored Gemstones",
+        "Natural Pearls",
+        "Historic Provenance"
+      ],
+      "reportNumberHint": "Typically 5–6 digits (e.g., 128450)",
+      "reportPattern": "^\\d{5,8}$",
+      "preVerifyNote": "SSEF is a premier Swiss auction-house benchmark; harmonized with Gübelin on strict unheated criteria for top trade color callouts.",
+      "tradeColorStance": "Strict & Harmonized (since 2015)",
+      "unheatedRule": "Yes — strictly requires NO indications of heating for Pigeon's Blood and Royal Blue.",
+      "originRule": "Color callout evaluated independently from geographic origin; Kashmir remains an origin determination only."
+    },
+    {
+      "code": "GUBELIN",
+      "retail_label": "Gübelin Gem Lab (Switzerland)",
+      "trade_label": "Gübelin",
+      "specialties": [
+        "Important Colored Gemstones",
+        "Origin & Provenance",
+        "Auction Gems"
+      ],
+      "reportNumberHint": "Typically 8 digits YYMMXXXX (e.g., 23051042)",
+      "reportPattern": "^\\d{7,10}$",
+      "preVerifyNote": "Gübelin Gem Lab reports carry top international auction credibility and strict unheated standards for Pigeon's Blood / Royal Blue.",
+      "tradeColorStance": "Strict & Harmonized (since 2015)",
+      "unheatedRule": "Yes — strictly requires NO indications of heating for Pigeon's Blood and Royal Blue.",
+      "originRule": "Color callout evaluated independently from geographic origin; Kashmir remains an origin determination only."
+    },
+    {
+      "code": "HRD",
+      "retail_label": "HRD Antwerp",
+      "trade_label": "HRD",
+      "specialties": [
+        "Diamonds",
+        "European Trade"
+      ],
+      "reportNumberHint": "Typically 11–12 digits (e.g., 220000123456)",
+      "reportPattern": "^\\d{8,14}$",
+      "preVerifyNote": "HRD Antwerp reports are widely recognized across European diamond bourses (WFDB).",
+      "tradeColorStance": "European diamond laboratory standard",
+      "unheatedRule": "",
+      "originRule": ""
+    },
+    {
+      "code": "IGI",
+      "retail_label": "IGI — International Gemological Institute",
+      "trade_label": "IGI",
+      "specialties": [
+        "Diamonds",
+        "Laboratory-Grown Diamonds",
+        "Mounted Jewelry"
+      ],
+      "reportNumberHint": "Often LG/F/M prefix + digits (e.g., LG612345678 or 582341092)",
+      "reportPattern": "^[A-Za-z]{0,3}\\d{7,12}$",
+      "preVerifyNote": "IGI reports clearly note whether a diamond is natural or laboratory-grown; Rayan Gems reviews grading consistency in person.",
+      "tradeColorStance": "Broad diamond & jewelry certification",
+      "unheatedRule": "",
+      "originRule": ""
+    },
+    {
+      "code": "OTHER",
+      "retail_label": "Other Laboratory (AGS, EGL, Lotus, C. Dunaigre, etc.)",
+      "trade_label": "Other Lab (AGS / Lotus / CDC / EGL)",
+      "specialties": [
+        "Varies by lab"
+      ],
+      "reportNumberHint": "Enter lab name & report number in notes",
+      "reportPattern": "",
+      "preVerifyNote": "Older or non-tier-1 reports may benefit from re-certification strategy before resale or auction placement.",
+      "tradeColorStance": "Evaluated on a case-by-case basis",
+      "unheatedRule": "",
+      "originRule": ""
+    },
+    {
+      "code": "NONE",
+      "retail_label": "No Lab Report / Unsure",
+      "trade_label": "No Cert / Uncert",
+      "specialties": [],
+      "reportNumberHint": "",
+      "reportPattern": "",
+      "preVerifyNote": "No certificate is required to begin. Rayan Gems advises when submitting to GIA, AGL, or Swiss labs adds meaningful market value.",
+      "tradeColorStance": "",
+      "unheatedRule": "",
+      "originRule": ""
+    }
+  ],
+  "reportKinds": [
+    "original",
+    "revision",
+    "supplement"
+  ],
+  "observationStates": [
+    "client_reported",
+    "certificate_stated",
+    "unverified",
+    "not_reported"
+  ],
+  "comparatorNote": "Different gemological laboratories maintain independent masterstones and criteria for trade color callouts and geographic origin opinions. Rayan Gems never assumes automatic equivalence across labs."
+}

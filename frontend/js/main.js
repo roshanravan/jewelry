@@ -1,0 +1,735 @@
+/**
+ * Rayan Gems Inc. — Smart Jewelry Concierge Main Entry Point
+ * Handles theme switching (Dark Salon default / Light Editorial toggle),
+ * URL deep-link routing (?mode=...), MineralAtlas JSON hydration,
+ * live state binding, Direct Web Submit (Cloudflare Worker / Resend),
+ * and multi-channel zero-loss handoff (WhatsApp, Copy, Print PDF, mailto:).
+ */
+
+import { CONCIERGE_CONFIG } from '../config.js';
+import {
+  MODE_META,
+  createInitialState,
+  saveDraft,
+  loadDraft,
+  clearDraft,
+} from './state.js';
+import {
+  renderDossierCard,
+  formatDossierText,
+  buildWhatsAppUrl,
+  buildMailtoUrl,
+  buildDossierPayload,
+  escapeHtml,
+} from './dossier.js';
+import {
+  getStepsForMode,
+  renderActiveStep,
+  validateState,
+  addNewItemToState,
+} from './flows.js';
+import { bindUploaderEvents } from './uploader.js';
+import { createHallmarkDecoder } from './helpers.js';
+import { createAiDesk } from './ai-desk.js';
+
+const THEME_STORAGE_KEY = 'rg_concierge_theme';
+
+let DATA = null;
+let STATE = createInitialState(null);
+let DECODER = null;
+let AI_DESK = null;
+
+/* ---------- DOM References ---------- */
+const els = {
+  landingView: document.getElementById('landingView'),
+  workspaceView: document.getElementById('workspaceView'),
+  draftResumeSlot: document.getElementById('draftResumeSlot'),
+  wsPillarBadge: document.getElementById('wsPillarBadge'),
+  wsTitle: document.getElementById('wsTitle'),
+  rapidModeToggle: document.getElementById('rapidModeToggle'),
+  stepRail: document.getElementById('stepRail'),
+  intakeMount: document.getElementById('intakeMount'),
+  dossierColumn: document.getElementById('dossierColumn'),
+  dossierCard: document.getElementById('dossierCard'),
+  mobileDossierBar: document.getElementById('mobileDossierBar'),
+  btnToggleMobileDossier: document.getElementById('btnToggleMobileDossier'),
+  btnHomeLogo: document.getElementById('btnHomeLogo'),
+  btnBackHome: document.getElementById('btnBackHome'),
+  btnThemeToggle: document.getElementById('btnThemeToggle'),
+  themeIcon: document.getElementById('themeIcon'),
+  themeLabel: document.getElementById('themeLabel'),
+  btnClearSession: document.getElementById('btnClearSession'),
+  toastContainer: document.getElementById('toastContainer'),
+};
+
+/* ---------- Notifications ---------- */
+function showToast(message) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = message;
+  els.toastContainer.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 220ms ease';
+    setTimeout(() => el.remove(), 240);
+  }, 3400);
+}
+
+/* ---------- Theme Engine (Dark Salon Default) ---------- */
+function applyTheme(theme) {
+  const t = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#0b0c0f' : '#faf8f4');
+  els.themeIcon.textContent = t === 'dark' ? '☀' : '☾';
+  els.themeLabel.textContent = t === 'dark' ? 'Light' : 'Dark';
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, t);
+  } catch {
+    // Ignore
+  }
+}
+
+function initTheme() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  applyTheme(saved || CONCIERGE_CONFIG.DEFAULT_THEME || 'dark');
+  els.btnThemeToggle.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  });
+}
+
+/* ---------- URL Deep-Link Router ---------- */
+function getModeFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const raw = (params.get('mode') || '').trim().toLowerCase();
+  return MODE_META[raw] ? raw : null;
+}
+
+function setUrlMode(mode, { replace = false } = {}) {
+  const url = new URL(window.location.href);
+  if (mode) url.searchParams.set('mode', mode);
+  else url.searchParams.delete('mode');
+  if (replace) window.history.replaceState({ mode }, '', url.toString());
+  else window.history.pushState({ mode }, '', url.toString());
+}
+
+/* ---------- State Path Helpers ---------- */
+function setFieldByPath(path, value) {
+  if (path === 'hpWebsite') {
+    STATE.hpWebsite = value;
+    return;
+  }
+  const [root, key] = path.split('.');
+  if (root === 'item') {
+    const active = STATE.items[STATE.activeItemIndex];
+    if (active) active[key] = value;
+  } else if (STATE[root] && key) {
+    STATE[root][key] = value;
+  }
+  if (CONCIERGE_CONFIG.FEATURES.enableDraftAutosave) saveDraft(STATE);
+}
+
+/* ---------- Rendering ---------- */
+function renderStepRail() {
+  if (STATE.submitted || STATE.layout === 'rapid') {
+    els.stepRail.innerHTML = '';
+    return;
+  }
+  const steps = getStepsForMode(STATE.mode);
+  const pct = Math.round(((STATE.stepIndex + 1) / steps.length) * 100);
+  els.stepRail.innerHTML = `
+    <div class="step-rail-meta">
+      <span>Step ${STATE.stepIndex + 1} of ${steps.length} · <strong>${escapeHtml(steps[STATE.stepIndex].title)}</strong></span>
+      <span style="font-family:var(--font-mono);">${pct}%</span>
+    </div>
+    <div class="step-rail-bar"><div class="step-rail-fill" style="width:${pct}%"></div></div>
+    <div class="step-pills" role="tablist">
+      ${steps
+        .map(
+          (s, idx) => `
+            <button
+              type="button"
+              class="step-pill ${idx === STATE.stepIndex ? 'is-active' : idx < STATE.stepIndex ? 'is-done' : ''}"
+              data-jump-step="${idx}"
+              role="tab"
+              aria-selected="${idx === STATE.stepIndex}"
+            >
+              ${idx + 1}. ${escapeHtml(s.title)}
+            </button>
+          `
+        )
+        .join('')}
+    </div>
+  `;
+
+  els.stepRail.querySelectorAll('[data-jump-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = Number(btn.dataset.jumpStep);
+      if (target > STATE.stepIndex) {
+        const errs = validateState(STATE);
+        if (errs.length) {
+          showToast(errs[0]);
+          return;
+        }
+      }
+      STATE.stepIndex = target;
+      renderWorkspace();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+}
+
+function renderLanding() {
+  els.landingView.hidden = false;
+  els.workspaceView.hidden = true;
+  els.mobileDossierBar.hidden = true;
+  els.dossierColumn.classList.remove('is-mobile-open');
+
+  const draft = loadDraft();
+  els.btnClearSession.hidden = !draft;
+  if (draft && MODE_META[draft.mode]) {
+    els.draftResumeSlot.innerHTML = `
+      <div class="draft-resume-banner">
+        <span>Unfinished <strong>${escapeHtml(MODE_META[draft.mode].title)}</strong> dossier (<span style="font-family:var(--font-mono);">${escapeHtml(draft.caseId)}</span>) saved in this session.</span>
+        <button type="button" class="btn btn-outline-gold btn-sm" id="btnResumeDraft">Resume Dossier</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnDiscardDraft">Discard</button>
+      </div>
+    `;
+    els.draftResumeSlot.querySelector('#btnResumeDraft')?.addEventListener('click', () => {
+      STATE = draft;
+      setUrlMode(STATE.mode);
+      renderWorkspace();
+    });
+    els.draftResumeSlot.querySelector('#btnDiscardDraft')?.addEventListener('click', () => {
+      clearDraft();
+      renderLanding();
+      showToast('Saved session draft cleared.');
+    });
+  } else {
+    els.draftResumeSlot.innerHTML = '';
+  }
+
+  if (AI_DESK) AI_DESK.updateVisibility();
+}
+
+function refreshLiveDossier() {
+  renderDossierCard(els.dossierCard, STATE, DATA);
+  bindDossierActions();
+}
+
+function bindDossierActions() {
+  els.dossierCard.querySelectorAll('[data-dossier-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.dossierAction;
+      if (act === 'copy') handleCopyDossier();
+      else if (act === 'print') handlePrintDossier();
+      else if (act === 'whatsapp') handleWhatsAppDispatch();
+      else if (act === 'close-mobile') {
+        els.dossierColumn.classList.remove('is-mobile-open');
+        els.btnToggleMobileDossier.textContent = 'View Dossier';
+      }
+    });
+  });
+}
+
+function renderWorkspace() {
+  const meta = MODE_META[STATE.mode];
+  if (!meta) {
+    renderLanding();
+    return;
+  }
+
+  els.landingView.hidden = true;
+  els.workspaceView.hidden = false;
+  els.mobileDossierBar.hidden = false;
+  els.btnClearSession.hidden = false;
+
+  els.wsPillarBadge.textContent = meta.pillarLabel;
+  els.wsTitle.textContent = meta.title;
+
+  // Trade Rapid Sheet toggle visibility
+  els.rapidModeToggle.hidden = !meta.supportsRapidMode || STATE.submitted;
+  els.rapidModeToggle.querySelectorAll('[data-layout]').forEach((btn) => {
+    const active = btn.dataset.layout === STATE.layout;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+
+  renderStepRail();
+  els.intakeMount.innerHTML = renderActiveStep(STATE, DATA);
+  bindIntakeEvents();
+  refreshLiveDossier();
+
+  if (AI_DESK) AI_DESK.updateVisibility();
+}
+
+function bindIntakeEvents() {
+  const root = els.intakeMount;
+
+  // Text / Select / Textarea live bindings
+  root.querySelectorAll('[data-bind]').forEach((el) => {
+    const path = el.dataset.bind;
+    const isSelect = el.tagName === 'SELECT';
+    el.addEventListener(isSelect ? 'change' : 'input', (e) => {
+      setFieldByPath(path, e.target.value);
+      refreshLiveDossier();
+
+      // Re-render current step when a field triggers conditional reveals or dynamic insights
+      const structuralFields = new Set([
+        'item.itemType',
+        'item.speciesOrVariety',
+        'item.laboratory',
+        'item.treatmentStatus',
+        'item.category',
+      ]);
+      if (structuralFields.has(path)) {
+        renderWorkspace();
+      }
+    });
+
+    // On blur for notes/reportNumber, re-render to run FTC Misnomer / C08 Sentinel / Lab format checks smoothly
+    if (path === 'item.notes' || path === 'item.reportNumber' || path === 'item.hallmarks') {
+      el.addEventListener('blur', () => renderWorkspace());
+    }
+  });
+
+  // Checkbox bindings
+  root.querySelectorAll('[data-bind-check]').forEach((el) => {
+    el.addEventListener('change', (e) => {
+      setFieldByPath(el.dataset.bindCheck, e.target.checked);
+      renderWorkspace();
+    });
+  });
+
+  // Choice cards
+  root.querySelectorAll('[data-choice-field]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setFieldByPath(btn.dataset.choiceField, btn.dataset.choiceValue);
+      renderWorkspace();
+    });
+  });
+
+  // Appraisal recommended purpose quick-apply
+  root.querySelectorAll('[data-apply-purpose]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      STATE.appraisal.purpose = btn.dataset.applyPurpose;
+      saveDraft(STATE);
+      renderWorkspace();
+      showToast(`Applied recommended purpose: ${btn.dataset.applyPurpose}`);
+    });
+  });
+
+  // Multi-item controls
+  root.querySelectorAll('[data-select-item]').forEach((tab) => {
+    tab.addEventListener('click', (e) => {
+      if (e.target.closest('[data-remove-item]')) return;
+      STATE.activeItemIndex = Number(tab.dataset.selectItem);
+      renderWorkspace();
+    });
+  });
+  root.querySelectorAll('[data-remove-item]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.removeItem);
+      if (STATE.items.length <= 1) return;
+      STATE.items.splice(idx, 1);
+      STATE.items.forEach((it, i) => {
+        it.itemIndex = i + 1;
+      });
+      STATE.activeItemIndex = Math.max(0, Math.min(STATE.activeItemIndex, STATE.items.length - 1));
+      saveDraft(STATE);
+      renderWorkspace();
+    });
+  });
+  root.querySelectorAll('[data-add-item]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      addNewItemToState(STATE);
+      saveDraft(STATE);
+      renderWorkspace();
+      showToast(`Added Piece #${STATE.items.length} to your Case Dossier.`);
+    });
+  });
+
+  // Hallmark & Metal Stamp Decoder trigger
+  root.querySelectorAll('[data-open-decoder]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (DECODER) DECODER.open(btn.dataset.openDecoder || 'stamps');
+    });
+  });
+
+  // File uploader
+  bindUploaderEvents(root, STATE, {
+    onChange: () => renderWorkspace(),
+    onNotify: (msg) => showToast(msg),
+  });
+
+  // Step navigation
+  root.querySelectorAll('[data-nav]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dir = btn.dataset.nav;
+      const steps = getStepsForMode(STATE.mode);
+      if (dir === 'next') {
+        const errs = validateState(STATE);
+        if (errs.length) {
+          showToast(errs[0]);
+          return;
+        }
+        if (STATE.stepIndex < steps.length - 1) {
+          STATE.stepIndex += 1;
+          saveDraft(STATE);
+          renderWorkspace();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } else if (dir === 'prev' && STATE.stepIndex > 0) {
+        STATE.stepIndex -= 1;
+        renderWorkspace();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  });
+
+  // Dispatch & Confirmation actions
+  root.querySelectorAll('[data-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.action;
+      if (act === 'submit-web') handleWebSubmit(btn);
+      else if (act === 'dispatch-wa') handleWhatsAppDispatch();
+      else if (act === 'dispatch-mailto') handleMailtoFallback();
+      else if (act === 'copy-dossier') handleCopyDossier();
+      else if (act === 'print-dossier') handlePrintDossier();
+      else if (act === 'start-new') {
+        clearDraft();
+        STATE = createInitialState(null);
+        setUrlMode(null);
+        renderLanding();
+      }
+    });
+  });
+}
+
+/* ---------- Dispatch Handlers ---------- */
+
+async function handleCopyDossier() {
+  const text = formatDossierText(STATE, DATA, { forWhatsApp: false });
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(`Copied Digital Case Dossier (${STATE.caseId}) to clipboard.`);
+  } catch {
+    // Fallback textarea copy
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast(`Copied Digital Case Dossier (${STATE.caseId}) to clipboard.`);
+  }
+}
+
+function handlePrintDossier() {
+  window.print();
+}
+
+function handleWhatsAppDispatch() {
+  const url = buildWhatsAppUrl(STATE, DATA);
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function handleMailtoFallback() {
+  window.location.href = buildMailtoUrl(STATE, DATA);
+}
+
+async function handleWebSubmit(btnEl) {
+  const errors = validateState(STATE, { fullSubmit: true });
+  if (errors.length) {
+    showToast(errors[0]);
+    return;
+  }
+
+  const endpoint = (CONCIERGE_CONFIG.WORKER_ENDPOINT || '').replace(/\/+$/, '');
+  if (!endpoint || endpoint.includes('{{')) {
+    STATE.submissionWarning =
+      'Direct email relay is not configured yet. Use one of the instant handoff buttons below so your Case Dossier reaches Rayan Gems immediately.';
+    renderWorkspace();
+    return;
+  }
+
+  const originalText = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = 'Transmitting Dossier…';
+  STATE.submissionWarning = '';
+
+  try {
+    const payload = buildDossierPayload(STATE, DATA);
+    const formattedText = formatDossierText(STATE, DATA, { forWhatsApp: false });
+
+    const formData = new FormData();
+    formData.append('dossier_json', JSON.stringify(payload));
+    formData.append('dossier_text', formattedText);
+    formData.append('hp_website', STATE.hpWebsite || '');
+    formData.append('elapsed_ms', String(Date.now() - STATE.startedAtMs));
+
+    for (const att of STATE.attachments) {
+      formData.append('files[]', att.file, att.name);
+    }
+
+    const res = await fetch(`${endpoint}/api/submit`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error || `Relay returned status ${res.status}`);
+    }
+
+    STATE.submitted = true;
+    STATE.submissionMethod = 'web';
+    clearDraft();
+    renderWorkspace();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(`Case ${STATE.caseId} transmitted privately to Rayan Gems Inc.`);
+  } catch (err) {
+    STATE.submissionWarning =
+      `We could not reach the secure relay right now (${err?.message || 'network unavailable'}). Your dossier is completely intact—send it instantly via WhatsApp, Email, or Copy Dossier below.`;
+    renderWorkspace();
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = originalText;
+  }
+}
+
+/* ---------- AI Smart-Parse Field Applier ---------- */
+function applyAiParsedFields(parsed) {
+  if (!parsed || typeof parsed !== 'object') return 0;
+  let count = 0;
+  const item = STATE.items[STATE.activeItemIndex] || STATE.items[0];
+
+  const itemKeys = [
+    'category',
+    'itemType',
+    'speciesOrVariety',
+    'shapeOrCut',
+    'caratOrDimensions',
+    'color',
+    'clarity',
+    'fancyIntensity',
+    'fancyHue',
+    'originPreferenceOrClaim',
+    'treatmentStatus',
+    'metal',
+    'hallmarks',
+    'signedHouse',
+    'eraOrPeriod',
+    'condition',
+    'laboratory',
+    'reportNumber',
+    'notes',
+  ];
+  if (parsed.item && typeof parsed.item === 'object') {
+    for (const k of itemKeys) {
+      if (parsed.item[k] && String(parsed.item[k]).trim()) {
+        item[k] = String(parsed.item[k]).trim();
+        count++;
+      }
+    }
+    if (STATE.mode === 'appraisal' && (item.laboratory || item.speciesOrVariety || item.metal)) {
+      item.includeGemLabDetails = true;
+    }
+  }
+  if (parsed.commercial && typeof parsed.commercial === 'object') {
+    for (const k of ['budgetOrTarget', 'askingTerms', 'timelineOrUrgency', 'occasionOrGoal', 'sellingGoal', 'submissionType', 'requestType', 'offerType']) {
+      if (parsed.commercial[k] && String(parsed.commercial[k]).trim()) {
+        STATE.commercial[k] = String(parsed.commercial[k]).trim();
+        count++;
+      }
+    }
+  }
+  if (STATE.mode === 'appraisal' && parsed.appraisal && typeof parsed.appraisal === 'object') {
+    for (const k of ['function', 'purpose', 'desiredValue', 'hasInsurance']) {
+      if (parsed.appraisal[k] && String(parsed.appraisal[k]).trim()) {
+        STATE.appraisal[k] = String(parsed.appraisal[k]).trim();
+        count++;
+      }
+    }
+  }
+
+  if (count > 0) {
+    STATE.intakeEntry = 'ai_assisted';
+    saveDraft(STATE);
+    renderWorkspace();
+  }
+  return count;
+}
+
+/* ---------- Mode Entry ---------- */
+function openMode(mode, { pushHistory = true } = {}) {
+  if (!MODE_META[mode]) {
+    renderLanding();
+    return;
+  }
+  // Reuse saved draft if it matches the requested mode
+  const draft = loadDraft();
+  if (draft && draft.mode === mode && !draft.submitted) {
+    STATE = draft;
+  } else {
+    STATE = createInitialState(mode);
+  }
+  if (pushHistory) setUrlMode(mode);
+  renderWorkspace();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- Bootstrap ---------- */
+async function loadJsonModules() {
+  const [gemstones, labs, disclosures, caseSchema] = await Promise.all([
+    fetch('./data/gemstones.json').then((r) => r.json()),
+    fetch('./data/labs.json').then((r) => r.json()),
+    fetch('./data/disclosures.json').then((r) => r.json()),
+    fetch('./data/case_schema.json').then((r) => r.json()),
+  ]);
+  return { gemstones, labs, disclosures, caseSchema };
+}
+
+async function init() {
+  initTheme();
+
+  try {
+    DATA = await loadJsonModules();
+  } catch (err) {
+    els.landingView.innerHTML = `
+      <div class="intake-card" style="max-width:640px; margin:2rem auto; text-align:center;">
+        <h2 class="step-heading">Unable to Load Gemological Reference Data</h2>
+        <p class="step-subcopy">Please serve this site via HTTP/HTTPS (GitHub Pages or local web server) so static JSON modules can load cleanly.</p>
+      </div>
+    `;
+    console.error('Data load failed:', err);
+    return;
+  }
+
+  // Initialize Hallmark & Stamp Decoder Modal
+  DECODER = createHallmarkDecoder({
+    modalEl: document.getElementById('decoderModal'),
+    bodyEl: document.getElementById('decoderBody'),
+    closeBtn: document.getElementById('btnCloseDecoder'),
+    data: DATA,
+    onSelect: ({ kind, value }) => {
+      const item = STATE.items[STATE.activeItemIndex] || STATE.items[0];
+      if (!item) return;
+      if (kind === 'house') {
+        item.signedHouse = value;
+        item.hallmarks = item.hallmarks ? `${item.hallmarks}; ${value}` : value;
+      } else {
+        item.hallmarks = item.hallmarks ? `${item.hallmarks}; ${value}` : value;
+      }
+      saveDraft(STATE);
+      renderWorkspace();
+      showToast(`Added "${value}" to Piece #${STATE.activeItemIndex + 1}.`);
+    },
+  });
+
+  // Initialize Optional AI Desk (gracefully stays hidden if Worker AI is off/offline)
+  AI_DESK = createAiDesk({
+    openBtn: document.getElementById('btnOpenAiDesk'),
+    smartParseBtn: document.getElementById('btnSmartParse'),
+    drawerEl: document.getElementById('aiDrawer'),
+    backdropEl: document.getElementById('aiBackdrop'),
+    closeBtn: document.getElementById('btnCloseAiDrawer'),
+    messagesEl: document.getElementById('aiMessages'),
+    inputEl: document.getElementById('aiInput'),
+    sendBtn: document.getElementById('btnAiSend'),
+    parseActionBtn: document.getElementById('btnAiParseAction'),
+    getState: () => STATE,
+    onApplyParsed: applyAiParsedFields,
+    onNotify: showToast,
+  });
+
+  // Wire Pillar Door Buttons
+  document.querySelectorAll('[data-open-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => openMode(btn.dataset.openMode));
+  });
+
+  // Home / Back buttons
+  const goHome = () => {
+    STATE = createInitialState(null);
+    setUrlMode(null);
+    renderLanding();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  els.btnHomeLogo.addEventListener('click', goHome);
+  els.btnBackHome.addEventListener('click', goHome);
+
+  // Maison Heritage, Hours & Policies modal
+  const salonModal = document.getElementById('salonModal');
+  const openSalonModal = () => {
+    if (salonModal) salonModal.hidden = false;
+  };
+  const closeSalonModal = () => {
+    if (salonModal) salonModal.hidden = true;
+  };
+  document.getElementById('btnOpenSalonInfo')?.addEventListener('click', openSalonModal);
+  document.getElementById('btnCloseSalonModal')?.addEventListener('click', closeSalonModal);
+  document.querySelectorAll('[data-open-salon-modal]').forEach((btn) => {
+    btn.addEventListener('click', openSalonModal);
+  });
+  salonModal?.addEventListener('click', (e) => {
+    if (e.target === salonModal) closeSalonModal();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && salonModal && !salonModal.hidden) closeSalonModal();
+  });
+
+  // Clear private session button
+  els.btnClearSession.addEventListener('click', () => {
+    clearDraft();
+    showToast('Private session draft cleared.');
+    if (STATE.mode) {
+      STATE = createInitialState(STATE.mode);
+      renderWorkspace();
+    } else {
+      renderLanding();
+    }
+  });
+
+  // Trade Rapid Sheet toggle
+  els.rapidModeToggle.querySelectorAll('[data-layout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      STATE.layout = btn.dataset.layout;
+      STATE.intakeEntry = STATE.layout;
+      saveDraft(STATE);
+      renderWorkspace();
+    });
+  });
+
+  // Mobile sticky Dossier Drawer toggle
+  els.btnToggleMobileDossier.addEventListener('click', () => {
+    const isOpen = els.dossierColumn.classList.toggle('is-mobile-open');
+    els.btnToggleMobileDossier.textContent = isOpen ? 'Hide Dossier' : 'View Dossier';
+  });
+
+  // Browser back/forward routing
+  window.addEventListener('popstate', () => {
+    const mode = getModeFromUrl();
+    if (mode) openMode(mode, { pushHistory: false });
+    else renderLanding();
+  });
+
+  // Deep-link entry on initial load
+  const initialMode = getModeFromUrl();
+  if (initialMode) {
+    openMode(initialMode, { pushHistory: false });
+  } else {
+    renderLanding();
+  }
+
+  // Non-blocking health check for optional Cloudflare Worker AI
+  AI_DESK.probeHealth();
+}
+
+init();

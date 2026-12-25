@@ -1,0 +1,345 @@
+{
+  "schema": "rayan.concierge.brain_context.v1",
+  "generatedUtc": "2026-12-25T15:11:19Z",
+  "authority": {
+    "firm": "Rayan Gems Inc.",
+    "established": "2006",
+    "location": "50 West 47th Street, #1101, New York, NY 10036",
+    "hours": "Monday - Friday, 9:00 AM - 5:00 PM ET (Closed Saturday & Sunday)",
+    "storeUrl": "https://rayangemsinc.square.site/",
+    "credentials": "Member, Diamond Dealers Club (DDC) & World Federation of Diamond Bourses (WFDB); Gemologist & Independent Appraiser",
+    "scopeBoundary": "Advisory intake, gemological education, and dossier preparation only. Never authenticate from photos/chat, never issue binding appraisals, never quote firm buy/sell offers."
+  },
+  "majorLabs": [
+    {
+      "code": "GIA",
+      "name": "GIA — Gemological Institute of America",
+      "specialties": [
+        "Diamonds",
+        "Fancy Color Diamonds",
+        "Colored Gemstones",
+        "Pearls"
+      ],
+      "stance": "Conservative / Auxiliary Comment",
+      "unheatedRule": "Color callouts (e.g., Pigeon's Blood, Royal Blue) issued only for natural top-color gems without foreign residue; treatment disclosed separately."
+    },
+    {
+      "code": "AGL",
+      "name": "AGL — American Gemological Laboratories (NYC)",
+      "specialties": [
+        "Colored Gemstones",
+        "Origin Reports",
+        "Emerald Clarity Enhancement"
+      ],
+      "stance": "Objective / Avoids Poetic Trade Labels",
+      "unheatedRule": "Focuses on transparent numeric/descriptive color grading and explicit clarity/heat enhancement stability codes."
+    },
+    {
+      "code": "GRS",
+      "name": "GRS — GemResearch Swisslab",
+      "specialties": [
+        "Ruby",
+        "Sapphire",
+        "Emerald",
+        "Paraíba",
+        "Spinel"
+      ],
+      "stance": "Inclusive / Pioneered GRS-Type Callouts",
+      "unheatedRule": "Allows standard heat-treated rubies/sapphires with separate treatment disclosure (distinguishing unheated vs. heated)."
+    },
+    {
+      "code": "SSEF",
+      "name": "SSEF — Swiss Gemmological Institute",
+      "specialties": [
+        "Important Colored Gemstones",
+        "Natural Pearls",
+        "Historic Provenance"
+      ],
+      "stance": "Strict & Harmonized (since 2015)",
+      "unheatedRule": "Yes — strictly requires NO indications of heating for Pigeon's Blood and Royal Blue."
+    },
+    {
+      "code": "GUBELIN",
+      "name": "Gübelin Gem Lab (Switzerland)",
+      "specialties": [
+        "Important Colored Gemstones",
+        "Origin & Provenance",
+        "Auction Gems"
+      ],
+      "stance": "Strict & Harmonized (since 2015)",
+      "unheatedRule": "Yes — strictly requires NO indications of heating for Pigeon's Blood and Royal Blue."
+    },
+    {
+      "code": "HRD",
+      "name": "HRD Antwerp",
+      "specialties": [
+        "Diamonds",
+        "European Trade"
+      ],
+      "stance": "European diamond laboratory standard",
+      "unheatedRule": ""
+    },
+    {
+      "code": "IGI",
+      "name": "IGI — International Gemological Institute",
+      "specialties": [
+        "Diamonds",
+        "Laboratory-Grown Diamonds",
+        "Mounted Jewelry"
+      ],
+      "stance": "Broad diamond & jewelry certification",
+      "unheatedRule": ""
+    }
+  ],
+  "keyTreatments": [
+    {
+      "code": "N",
+      "name": "Not Enhanced (Natural / Untreated)",
+      "stability": "Excellent (inherent to species)"
+    },
+    {
+      "code": "H",
+      "name": "Heating (Thermal Enhancement)",
+      "stability": "Excellent (permanent under normal wear)"
+    },
+    {
+      "code": "H(a) / H(b)",
+      "name": "Heating with Insignificant to Minor Residue",
+      "stability": "Good to Very Good"
+    },
+    {
+      "code": "H(c) / H(d)",
+      "name": "Heating with Moderate to Significant Flux Residue",
+      "stability": "Fair (special care required)"
+    },
+    {
+      "code": "F",
+      "name": "Fracture / Clarity Filling (General)",
+      "stability": "Fair to Poor (varies dramatically by filler)"
+    },
+    {
+      "code": "CE (Composite)",
+      "name": "Lead-Glass Composite Filling (Hybrid Material)",
+      "stability": "Poor (fragile & acid-soluble)"
+    },
+    {
+      "code": "U",
+      "name": "Lattice Diffusion (Surface or Bulk — Ti, Be, Cu)",
+      "stability": "Good (Be bulk); Fair (Ti shallow rim — repolishing strips color!)"
+    },
+    {
+      "code": "HPHT",
+      "name": "High-Pressure High-Temperature Color Modification",
+      "stability": "Excellent (permanent)"
+    },
+    {
+      "code": "I",
+      "name": "Impregnation (Polymer / Resin / Wax Stabilization)",
+      "stability": "Good (Stabilized Turquoise) to Fair (Type B Jadeite polymer may yellow over years)"
+    },
+    {
+      "code": "C",
+      "name": "Surface Coating / Thin Film",
+      "stability": "Poor to Fair (scratches/wears off on facet edges)"
+    },
+    {
+      "code": "O",
+      "name": "Oiling / Resin Surface-Reaching Filling (Emerald)",
+      "stability": "Fair (oil dries/evaporates slowly and can be re-oiled; hardened resin is harder to reverse)"
+    }
+  ],
+  "emeraldFillerSummary": [
+    {
+      "name": "No Clarity Enhancement (Untreated / 'None')",
+      "category": "Untreated",
+      "reversibility": "N/A"
+    },
+    {
+      "name": "Traditional Cedarwood Oil",
+      "category": "Natural Oil (Traditional)",
+      "reversibility": "High — can be cleaned out and professionally re-oiled without damaging the stone"
+    },
+    {
+      "name": "Mineral / Baby Oil (Joban / Paraffin Oil)",
+      "category": "Oil (Lower Viscosity)",
+      "reversibility": "High — readily cleaned and re-treated"
+    },
+    {
+      "name": "Opticon (Unpolymerized / Liquid Epoxy Resin)",
+      "category": "Synthetic Resin (Unpolymerized)",
+      "reversibility": "Moderate (harder to remove than pure oil; requires lab solvent protocol)"
+    },
+    {
+      "name": "Hardened Epoxy Polymers (ExCel, Permasafe, Hardened Opticon, Palma)",
+      "category": "Hardened Synthetic Polymer / Resin",
+      "reversibility": "Low — removal risks damaging emerald fissures"
+    },
+    {
+      "name": "Green-Dyed Oil or Dyed Resin (Deceptive / Unacceptable Unless Explicitly Disclosed)",
+      "category": "Colored / Dyed Filler",
+      "reversibility": "Requires complete lab cleaning to reveal true pale beryl color"
+    }
+  ],
+  "tradeColorTermCautions": [
+    {
+      "term": "Pigeon's Blood",
+      "species": "Ruby (Corundum)",
+      "status": "Strict Lab Callout (Divergent Criteria)"
+    },
+    {
+      "term": "Royal Blue",
+      "species": "Blue Sapphire (Corundum)",
+      "status": "Strict Lab Callout (Divergent Criteria)"
+    },
+    {
+      "term": "Cornflower Blue",
+      "species": "Blue Sapphire (Corundum)",
+      "status": "Lab Callout (Non-Uniform)"
+    },
+    {
+      "term": "Kashmir Blue",
+      "species": "Blue Sapphire (Corundum)",
+      "status": "Geographic Origin Only (Not Color-Only)"
+    },
+    {
+      "term": "Padparadscha",
+      "species": "Pinkish-Orange Sapphire (Corundum)",
+      "status": "Harmonized by LMHC (IS #4)"
+    },
+    {
+      "term": "Paraíba",
+      "species": "Cuprian Elbaite / Liddicoatite Tourmaline",
+      "status": "Harmonized by LMHC (IS #6)"
+    },
+    {
+      "term": "Mandarin",
+      "species": "Spessartine Garnet",
+      "status": "Commercial Variety Descriptor"
+    },
+    {
+      "term": "Santa Maria",
+      "species": "Aquamarine (Beryl)",
+      "status": "Trade Benchmark / Non-Harmonized"
+    },
+    {
+      "term": "Jedi",
+      "species": "Spinel",
+      "status": "Informal Trade & Collector Term"
+    },
+    {
+      "term": "Tsavorite",
+      "species": "Green Grossular Garnet",
+      "status": "Accepted Variety Name (CIBJO)"
+    }
+  ],
+  "commonMisnomers": [
+    "smoky topaz",
+    "paraiba topaz",
+    "golden topaz",
+    "mystic topaz",
+    "majorca cultured",
+    "majorica cultured",
+    "created ruby",
+    "brazilian emerald",
+    "balas ruby",
+    "evening emerald",
+    "herkimer diamond",
+    "bohemian ruby",
+    "cultured glass"
+  ],
+  "appraisalFunctionPurposeGuide": {
+    "Insurance": "Retail Replacement Value",
+    "Estate planning": "Fair Market Value",
+    "Divorce settlement": "Fair Market Value",
+    "Donation": "Fair Market Value",
+    "Resale": "Fair Market Value",
+    "Liquidation": "Liquidation Value",
+    "Bankruptcy": "Liquidation Value",
+    "Collateral": "Liquidation Value",
+    "Damage": "Retail Replacement Value",
+    "Hypothetical": "Retail Replacement Value",
+    "Barter": "Fair Market Value"
+  },
+  "purityStampQuickRef": [
+    {
+      "stamp": "999 / 24K / 999.9",
+      "metal": "Gold / Silver",
+      "nominal": "99.9% pure"
+    },
+    {
+      "stamp": "916 / 22K",
+      "metal": "Gold",
+      "nominal": "91.67% Au"
+    },
+    {
+      "stamp": "875 / 21K",
+      "metal": "Gold (or 84 Zolotnik Ag)",
+      "nominal": "87.5% precious metal"
+    },
+    {
+      "stamp": "750 / 18K / 72",
+      "metal": "Gold",
+      "nominal": "75.0% Au"
+    },
+    {
+      "stamp": "585 / 583 / 14K / 56",
+      "metal": "Gold",
+      "nominal": "58.3–58.5% Au"
+    },
+    {
+      "stamp": "417 / 10K",
+      "metal": "Gold",
+      "nominal": "41.7% Au"
+    },
+    {
+      "stamp": "375 / 9K",
+      "metal": "Gold",
+      "nominal": "37.5% Au"
+    },
+    {
+      "stamp": "333 / 8K",
+      "metal": "Gold",
+      "nominal": "33.3% Au"
+    },
+    {
+      "stamp": "925 / STERLING / STER",
+      "metal": "Silver",
+      "nominal": "92.5% Ag"
+    },
+    {
+      "stamp": "958 / BRITANNIA",
+      "metal": "Silver",
+      "nominal": "95.84% Ag"
+    },
+    {
+      "stamp": "900 / COIN",
+      "metal": "Silver",
+      "nominal": "90.0% Ag"
+    },
+    {
+      "stamp": "800 / 830 / 835",
+      "metal": "Silver",
+      "nominal": "80.0–83.5% Ag"
+    },
+    {
+      "stamp": "Pt950 / PLAT / 950",
+      "metal": "Platinum",
+      "nominal": "95.0% Pt"
+    },
+    {
+      "stamp": "Pt900 / 900Pt / 10% IRID PLAT",
+      "metal": "Platinum",
+      "nominal": "90.0% Pt + 10% Ir"
+    },
+    {
+      "stamp": "Pd950 / 950 Pd / Pd500",
+      "metal": "Palladium",
+      "nominal": "95.0% or 50.0% Pd"
+    },
+    {
+      "stamp": "1/20 14K GF / RGP / HGE / EP",
+      "metal": "Layered / Plated (NOT Solid)",
+      "nominal": "Bonded or electroplated skin"
+    }
+  ]
+}

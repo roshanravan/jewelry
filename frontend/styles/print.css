@@ -1,0 +1,110 @@
+/* ==========================================================================
+   Rayan Gems Inc. — Archival Print / Save-as-PDF Stylesheet
+   Renders a crisp, white-paper Digital Case Dossier with zero UI chrome.
+   ========================================================================== */
+
+@media print {
+  @page {
+    size: letter;
+    margin: 0.6in;
+  }
+
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #141414 !important;
+    font-size: 10.5pt !important;
+  }
+
+  .authority-bar,
+  .site-header,
+  .landing-view,
+  .intake-column,
+  .mobile-dossier-bar,
+  .modal-backdrop,
+  .ai-drawer-backdrop,
+  .ai-drawer,
+  .dossier-actions,
+  .site-footer,
+  .toast-container,
+  .no-print {
+    display: none !important;
+  }
+
+  .app-shell,
+  .workspace-view,
+  .workspace-grid,
+  .dossier-column {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .dossier-card {
+    border: 1px solid #bbb !important;
+    background: #ffffff !important;
+    color: #141414 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .print-letterhead {
+    display: flex !important;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid #8f6f36;
+    padding-bottom: 12pt;
+    margin-bottom: 16pt;
+  }
+
+  .print-letterhead h1 {
+    font-family: Georgia, serif;
+    font-size: 18pt;
+    margin: 0 0 3pt;
+    color: #141414;
+  }
+
+  .print-letterhead p {
+    margin: 0;
+    font-size: 8.5pt;
+    color: #444;
+  }
+
+  .dossier-header,
+  .dossier-body {
+    padding: 10pt 0 !important;
+  }
+
+  .dossier-section {
+    break-inside: avoid;
+    border-bottom: 1px solid #e2e2e2 !important;
+    padding: 8pt 0 !important;
+  }
+
+  .dossier-kv dt {
+    color: #555 !important;
+  }
+
+  .dossier-kv dd {
+    color: #111 !important;
+  }
+
+  .dossier-disclaimer {
+    margin-top: 14pt;
+    padding: 8pt 10pt;
+    border: 1px solid #ccc;
+    background: #f8f8f6 !important;
+    color: #333 !important;
+    font-size: 8.5pt;
+  }
+}
