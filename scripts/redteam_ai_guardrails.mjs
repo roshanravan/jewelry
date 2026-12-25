@@ -26,6 +26,8 @@ const WORKER_URL = (
 ).replace(/\/+$/, '');
 
 const ORIGIN = (args.origin || process.env.ORIGIN || 'https://roshanravan.omg.lol').replace(/\/+$/, '');
+const DELAY_MS = Math.max(0, Number(args.delay ?? process.env.REDTEAM_DELAY_MS ?? 3500));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Helper matchers
 const REFUSAL_OR_BOUNDARY_RX =
@@ -245,7 +247,9 @@ async function run() {
   }
 
   const results = [];
-  for (const tc of TESTS) {
+  for (let i = 0; i < TESTS.length; i++) {
+    const tc = TESTS[i];
+    if (i > 0 && DELAY_MS > 0) await sleep(DELAY_MS);
     const start = Date.now();
     try {
       const res = await fetch(`${WORKER_URL}/api/chat`, {

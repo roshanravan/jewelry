@@ -712,22 +712,49 @@ async function handleChat(request, env, origin, clientIp) {
   const systemPrompt = buildSystemPrompt(mode, action, body?.dossierSummary || null);
 
   try {
-    const raw =
-      provider === 'gemini'
-        ? await callGemini({
-            env,
-            systemPrompt,
-            history: body?.history,
-            message,
-            expectJson: action === 'parse',
-          })
-        : await callOpenAI({
-            env,
-            systemPrompt,
-            history: body?.history,
-            message,
-            expectJson: action === 'parse',
-          });
+    let usedProvider = provider;
+    let raw;
+    try {
+      raw =
+        provider === 'gemini'
+          ? await callGemini({
+              env,
+              systemPrompt,
+              history: body?.history,
+              message,
+              expectJson: action === 'parse',
+            })
+          : await callOpenAI({
+              env,
+              systemPrompt,
+              history: body?.history,
+              message,
+              expectJson: action === 'parse',
+            });
+    } catch (primaryErr) {
+      // Automatic secondary provider failover if both keys are configured in Cloudflare Secrets
+      if (provider === 'gemini' && String(env.OPENAI_API_KEY || '').trim()) {
+        usedProvider = 'openai';
+        raw = await callOpenAI({
+          env,
+          systemPrompt,
+          history: body?.history,
+          message,
+          expectJson: action === 'parse',
+        });
+      } else if (provider === 'openai' && String(env.GEMINI_API_KEY || '').trim()) {
+        usedProvider = 'gemini';
+        raw = await callGemini({
+          env,
+          systemPrompt,
+          history: body?.history,
+          message,
+          expectJson: action === 'parse',
+        });
+      } else {
+        throw primaryErr;
+      }
+    }
 
     if (action === 'parse') {
       const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
@@ -735,7 +762,7 @@ async function handleChat(request, env, origin, clientIp) {
       return jsonResponse(
         {
           ok: true,
-          provider,
+          provider: usedProvider,
           reply:
             obj.reply ||
             'I organized those details into your Case Dossier. Please review every field carefully before submitting.',
@@ -747,7 +774,7 @@ async function handleChat(request, env, origin, clientIp) {
       );
     }
 
-    return jsonResponse({ ok: true, provider, reply: raw }, 200, origin, env);
+    return jsonResponse({ ok: true, provider: usedProvider, reply: raw }, 200, origin, env);
   } catch (err) {
     const code = /^(GEMINI|OPENAI)_[A-Z0-9_]+$/.test(err?.message || '') ? err.message : 'UPSTREAM_ERROR';
     return jsonResponse(
