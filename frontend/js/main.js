@@ -31,6 +31,7 @@ import {
 import { bindUploaderEvents } from './uploader.js';
 import { createHallmarkDecoder } from './helpers.js';
 import { createAiDesk } from './ai-desk.js';
+import { initTurnstile, initWebAnalytics, getTurnstileToken } from './turnstile.js';
 
 const THEME_STORAGE_KEY = 'rg_concierge_theme';
 
@@ -38,6 +39,7 @@ let DATA = null;
 let STATE = createInitialState(null);
 let DECODER = null;
 let AI_DESK = null;
+let OCR_ENABLED = false;
 
 /* ---------- DOM References ---------- */
 const els = {
@@ -83,6 +85,17 @@ function applyTheme(theme) {
   if (metaTheme) metaTheme.setAttribute('content', t === 'dark' ? '#0b0c0f' : '#faf8f4');
   els.themeIcon.textContent = t === 'dark' ? '☀' : '☾';
   els.themeLabel.textContent = t === 'dark' ? 'Light' : 'Dark';
+
+  // Lazy WebP theme logo swap — only fetches the active theme's crests
+  const headerCrest = document.getElementById('headerCrestImg');
+  const heroCrest = document.getElementById('heroCrestImg');
+  if (headerCrest) {
+    headerCrest.src = t === 'dark' ? './assets/crest-gold.webp' : './assets/crest-charcoal.webp';
+  }
+  if (heroCrest) {
+    heroCrest.src = t === 'dark' ? './assets/LOGO2019-.webp' : './assets/LOGO2019.webp';
+  }
+
   try {
     localStorage.setItem(THEME_STORAGE_KEY, t);
   } catch {
@@ -262,7 +275,9 @@ function renderWorkspace() {
   });
 
   renderStepRail();
-  els.intakeMount.innerHTML = renderActiveStep(STATE, DATA);
+  els.intakeMount.innerHTML = renderActiveStep(STATE, DATA, {
+    ocrEnabled: OCR_ENABLED && CONCIERGE_CONFIG.FEATURES.enableLabOcr,
+  });
   bindIntakeEvents();
   refreshLiveDossier();
 
@@ -362,6 +377,18 @@ function bindIntakeEvents() {
       if (DECODER) DECODER.open(btn.dataset.openDecoder || 'stamps');
     });
   });
+
+  // Opt-In Lab Report OCR trigger
+  const ocrBtn = root.querySelector('[data-action="trigger-lab-ocr"]');
+  const ocrInput = root.querySelector('#labOcrFileInput');
+  if (ocrBtn && ocrInput) {
+    ocrBtn.addEventListener('click', () => ocrInput.click());
+    ocrInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      ocrInput.value = '';
+      if (f) handleLabOcrScan(f, ocrBtn);
+    });
+  }
 
   // File uploader
   bindUploaderEvents(root, STATE, {
@@ -468,12 +495,14 @@ async function handleWebSubmit(btnEl) {
   try {
     const payload = buildDossierPayload(STATE, DATA);
     const formattedText = formatDossierText(STATE, DATA, { forWhatsApp: false });
+    const turnstileToken = await getTurnstileToken('submit');
 
     const formData = new FormData();
     formData.append('dossier_json', JSON.stringify(payload));
     formData.append('dossier_text', formattedText);
     formData.append('hp_website', STATE.hpWebsite || '');
     formData.append('elapsed_ms', String(Date.now() - STATE.startedAtMs));
+    if (turnstileToken) formData.append('cf_turnstile_token', turnstileToken);
 
     for (const att of STATE.attachments) {
       formData.append('files[]', att.file, att.name);
@@ -502,6 +531,126 @@ async function handleWebSubmit(btnEl) {
   } finally {
     btnEl.disabled = false;
     btnEl.textContent = originalText;
+  }
+}
+
+/* ---------- Opt-In Lab Report OCR Handler (/api/ocr-lab) ---------- */
+async function handleLabOcrScan(file, btnEl) {
+  const maxOcrBytes = CONCIERGE_CONFIG.UPLOAD_LIMITS.ocrMaxBytes || 6 * 1024 * 1024;
+  if (file.size > maxOcrBytes) {
+    showToast('Report exceeds the 6 MB OCR scan limit. You can still attach it normally on the Photos step.');
+    return;
+  }
+
+  const endpoint = (CONCIERGE_CONFIG.WORKER_ENDPOINT || '').replace(/\/+$/, '');
+  const item = STATE.items[STATE.activeItemIndex] || STATE.items[0];
+  if (!endpoint || !item) return;
+
+  const originalLabel = btnEl.textContent;
+  btnEl.disabled = true;
+  btnEl.textContent = 'Scanning Certificate…';
+  item.ocrRefusalNotice = '';
+
+  try {
+    const turnstileToken = await getTurnstileToken('ocr_lab');
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    if (turnstileToken) fd.append('cf_turnstile_token', turnstileToken);
+
+    const res = await fetch(`${endpoint}/api/ocr-lab`, {
+      method: 'POST',
+      body: fd,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error || `OCR service returned ${res.status}`);
+    }
+
+    if (!json.isLabCertificate) {
+      item.ocrRefusalNotice =
+        json.refusalReason ||
+        'This file does not appear to be an official gemological lab certificate. Please attach jewelry photos in the regular Reference Photos uploader instead.';
+      renderWorkspace();
+      showToast('OCR declined — jewelry photos are never graded visually.');
+      return;
+    }
+
+    const ex = json.extracted || {};
+    let applied = 0;
+    const setIf = (key, val) => {
+      if (val && String(val).trim()) {
+        item[key] = String(val).trim();
+        applied++;
+      }
+    };
+
+    const validLabs = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'HRD', 'IGI', 'OTHER']);
+    if (ex.lab) {
+      const normLab = String(ex.lab).toUpperCase().replace('Ü', 'U').trim();
+      setIf('laboratory', validLabs.has(normLab) ? normLab : 'OTHER');
+    }
+    setIf('reportNumber', ex.reportNumber);
+    setIf('reportDate', ex.reportDate);
+    setIf('caratOrDimensions', ex.caratWeight);
+    setIf('color', ex.color);
+    setIf('clarity', ex.clarity);
+    setIf('shapeOrCut', ex.cutShape);
+    setIf('originPreferenceOrClaim', ex.origin);
+    setIf('ocrMeasurements', ex.measurements);
+    setIf('ocrComments', ex.comments);
+
+    if (ex.stoneType) {
+      const needle = ex.stoneType.toLowerCase();
+      const matchedGem = (DATA?.gemstones?.gemstones || []).find(
+        (g) => needle.includes(g.retail_label.split('(')[0].trim().toLowerCase()) || g.retail_label.toLowerCase().includes(needle)
+      );
+      if (matchedGem) {
+        setIf('speciesOrVariety', matchedGem.retail_label);
+      } else if (needle.includes('diamond')) {
+        if (!item.category) setIf('category', needle.includes('fancy') ? 'Fancy Color Diamond' : 'Natural Diamond');
+        else setIf('speciesOrVariety', ex.stoneType);
+      } else {
+        setIf('speciesOrVariety', 'Other');
+        setIf('speciesOther', ex.stoneType);
+      }
+    }
+
+    if (ex.treatment) {
+      const trLower = ex.treatment.toLowerCase();
+      if (trLower.includes('no indications of heating') || trLower.includes('unheated')) {
+        setIf('treatmentStatus', 'unheated');
+      } else if (trLower.includes('no clarity') || trLower.includes('no oil') || trLower.includes('none')) {
+        setIf('treatmentStatus', 'no_oil');
+      } else if (trLower.includes('minor') || trLower.includes('insignificant')) {
+        setIf('treatmentStatus', 'minor_oil');
+      } else if (trLower.includes('resin') || trLower.includes('polymer') || trLower.includes('opticon')) {
+        setIf('treatmentStatus', 'resin_polymer');
+      } else if (trLower.includes('heat')) {
+        setIf('treatmentStatus', 'standard_heat');
+      } else if (trLower.includes('hpht') || trLower.includes('laser')) {
+        setIf('treatmentStatus', 'hpht_clarity');
+      }
+      // Always preserve verbatim certificate treatment wording in reportComments if not already present
+      if (!item.ocrComments.toLowerCase().includes(trLower)) {
+        item.ocrComments = item.ocrComments
+          ? `${item.ocrComments} | Treatment: ${ex.treatment}`
+          : `Treatment: ${ex.treatment}`;
+      }
+    }
+
+    item.ocrExtracted = true;
+    item.ocrSourceFile = file.name;
+    item.observationBasis = 'certificate_stated';
+    if (STATE.mode === 'appraisal') item.includeGemLabDetails = true;
+
+    saveDraft(STATE);
+    renderWorkspace();
+    showToast(`Extracted ${applied} certificate-stated field(s) — please review carefully.`);
+  } catch (err) {
+    showToast(err?.message || 'Unable to scan certificate right now. Enter specs manually or attach the report.');
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = originalLabel;
   }
 }
 
@@ -599,6 +748,8 @@ async function loadJsonModules() {
 
 async function init() {
   initTheme();
+  initTurnstile();
+  initWebAnalytics();
 
   try {
     DATA = await loadJsonModules();
@@ -647,6 +798,13 @@ async function init() {
     parseActionBtn: document.getElementById('btnAiParseAction'),
     getState: () => STATE,
     onApplyParsed: applyAiParsedFields,
+    onHealthUpdate: ({ ocrEnabled }) => {
+      const next = Boolean(ocrEnabled);
+      if (next !== OCR_ENABLED) {
+        OCR_ENABLED = next;
+        if (STATE.mode && !STATE.submitted) renderWorkspace();
+      }
+    },
     onNotify: showToast,
   });
 

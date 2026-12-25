@@ -7,6 +7,7 @@
 
 import { CONCIERGE_CONFIG } from '../config.js';
 import { escapeHtml } from './dossier.js';
+import { getTurnstileToken } from './turnstile.js';
 
 export function createAiDesk({
   openBtn,
@@ -20,6 +21,7 @@ export function createAiDesk({
   parseActionBtn,
   getState,
   onApplyParsed,
+  onHealthUpdate,
   onNotify,
 }) {
   let available = false;
@@ -85,14 +87,23 @@ export function createAiDesk({
       });
       if (!res.ok) return;
       const json = await res.json();
-      if (json && json.ok && json.aiEnabled) {
-        available = true;
+      if (json && json.ok) {
+        available = Boolean(json.aiEnabled);
         updateVisibility();
+        if (onHealthUpdate) {
+          onHealthUpdate({
+            aiEnabled: Boolean(json.aiEnabled),
+            ocrEnabled: Boolean(json.ocrEnabled ?? json.aiEnabled),
+            provider: json.provider || 'off',
+            turnstileRequired: Boolean(json.turnstileRequired),
+          });
+        }
       }
     } catch {
       // Silent graceful degradation: Worker not deployed yet or offline
       available = false;
       updateVisibility();
+      if (onHealthUpdate) onHealthUpdate({ aiEnabled: false, ocrEnabled: false, provider: 'off' });
     } finally {
       clearTimeout(timer);
     }
@@ -117,6 +128,7 @@ export function createAiDesk({
     renderMessages();
 
     try {
+      const turnstileToken = await getTurnstileToken(action === 'parse' ? 'parse' : 'chat');
       const res = await fetch(`${endpoint}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -125,6 +137,7 @@ export function createAiDesk({
           mode: state?.mode || 'landing',
           message: text,
           history: history.slice(-7, -2),
+          cf_turnstile_token: turnstileToken || undefined,
           dossierSummary: state?.mode
             ? {
                 caseId: state.caseId,

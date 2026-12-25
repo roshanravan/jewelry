@@ -29,8 +29,7 @@
     <div class="header-inner">
       <button type="button" class="brand-mark" id="btnHomeLogo" aria-label="Return to Rayan Gems Concierge Home">
         <span class="brand-crest-wrap" aria-hidden="true">
-          <img src="./assets/crest-gold.png" alt="" class="brand-crest theme-logo-dark" width="76" height="40" />
-          <img src="./assets/crest-charcoal.png" alt="" class="brand-crest theme-logo-light" width="76" height="40" />
+          <img id="headerCrestImg" src="./assets/crest-gold.webp" alt="" class="brand-crest" width="86" height="40" decoding="async" />
         </span>
         <span class="brand-title">
           <span class="brand-name">Rayan Gems Inc.</span>
@@ -65,8 +64,7 @@
     <section class="landing-view" id="landingView" aria-label="Choose Advisory Pillar">
       <div class="hero-block">
         <div class="hero-crest-wrap">
-          <img src="./assets/LOGO2019-.png" alt="Rayan Gems Inc. Diamonds &amp; Gemstones Crest" class="hero-crest theme-logo-dark" />
-          <img src="./assets/LOGO2019.png" alt="Rayan Gems Inc. Diamonds &amp; Gemstones Crest" class="hero-crest theme-logo-light" />
+          <img id="heroCrestImg" src="./assets/LOGO2019-.webp" alt="Rayan Gems Inc. Diamonds &amp; Gemstones Crest" class="hero-crest" width="169" height="118" decoding="async" />
         </div>
         <div class="hero-eyebrow">Est. 2006 · New York Diamond District · Private &amp; Trade Desk</div>
         <h1>Discreet Gemological Advisory,<br /><em>Prepared Like a Private File.</em></h1>
@@ -369,7 +367,8 @@
     </div>
   </footer>
 
-  <!-- Toast Container -->
+  <!-- Toast Container & Invisible Turnstile Mount -->
+  <div id="turnstileMount" class="turnstile-mount" aria-hidden="true"></div>
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
   <script type="module" src="./js/main.js"></script>

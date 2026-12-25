@@ -46,20 +46,27 @@ export const CONCIERGE_CONFIG = {
   // UI defaults
   DEFAULT_THEME: 'dark', // 'dark' (Dark Salon) or 'light' (Light Editorial)
 
+  // Optional Cloudflare Turnstile (invisible/managed anti-bot) & cookieless Web Analytics
+  // Leave blank ('') to fall back gracefully to honeypot + rate limiting / zero beacons
+  TURNSTILE_SITE_KEY: '',
+  CF_WEB_ANALYTICS_TOKEN: '',
+
   // Client-side upload guardrails (aligned with Worker & Resend 40 MB ceiling)
   UPLOAD_LIMITS: {
     maxFiles: 5,
     maxTotalBytes: 25 * 1024 * 1024, // 25 MB total across attachments
+    ocrMaxBytes: 6 * 1024 * 1024,    // 6 MB max for opt-in Lab Report OCR scan
     maxImageDimensionPx: 2048,       // Auto-compress oversized mobile photos to preserve clarity + speed
     jpegQuality: 0.84,
     allowedExtensions: ['.jpg', '.jpeg', '.png', '.webp', '.pdf'],
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
   },
 
-  // Feature flags (AI gracefully auto-hides when Worker reports aiEnabled: false or is unreachable)
+  // Feature flags (AI & Lab OCR gracefully auto-hide when Worker reports disabled or is unreachable)
   FEATURES: {
     enableAiDesk: true,
     enableSmartParse: true,
+    enableLabOcr: true,
     enableDraftAutosave: true,
   },
 };

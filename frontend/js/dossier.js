@@ -115,6 +115,7 @@ export function buildDossierPayload(state, data) {
         speciesOrVariety: item.speciesOrVariety === 'Other' ? item.speciesOther : item.speciesOrVariety,
         shapeOrCut: item.shapeOrCut,
         caratOrDimensions: item.caratOrDimensions,
+        measurements: item.ocrMeasurements || '',
         color: item.color,
         clarity: item.clarity,
         cutGrade: item.cutGrade,
@@ -124,7 +125,11 @@ export function buildDossierPayload(state, data) {
         fancyHue: item.fancyHue,
         originPreferenceOrClaim: item.originPreferenceOrClaim,
         treatmentStatus: item.treatmentStatus,
-        observationBasis: item.laboratory && item.laboratory !== 'NONE' ? 'certificate_stated' : 'client_reported',
+        observationBasis:
+          item.ocrExtracted || (item.laboratory && item.laboratory !== 'NONE')
+            ? 'certificate_stated'
+            : item.observationBasis || 'client_reported',
+        ocrExtracted: Boolean(item.ocrExtracted),
       },
       jewelry: {
         metal: item.metal,
@@ -139,6 +144,8 @@ export function buildDossierPayload(state, data) {
       labReport: {
         laboratory: item.laboratory,
         reportNumber: item.reportNumber,
+        reportDate: item.reportDate || '',
+        reportComments: item.ocrComments || '',
         originalBoxPapers: item.originalBoxPapers,
       },
       disclosureFlags: evalResult.flags,
@@ -398,6 +405,7 @@ export function renderDossierCard(containerEl, state, data) {
         ['Stone', it.gemstone.speciesOrVariety],
         ['Shape / Cut', it.gemstone.shapeOrCut],
         ['Weight / Size', it.gemstone.caratOrDimensions],
+        ['Measurements', it.gemstone.measurements],
         ['Color / Clarity', [it.gemstone.color, it.gemstone.clarity].filter(Boolean).join(' · ')],
         ['Fancy', [it.gemstone.fancyIntensity, it.gemstone.fancyHue].filter(Boolean).join(' ')],
         ['Origin', it.gemstone.originPreferenceOrClaim],
@@ -408,17 +416,29 @@ export function renderDossierCard(containerEl, state, data) {
         ['Condition', it.jewelry.condition],
         [
           'Lab Report',
-          [it.labReport.laboratory, it.labReport.reportNumber ? `#${it.labReport.reportNumber}` : '']
+          [
+            it.labReport.laboratory,
+            it.labReport.reportNumber ? `#${it.labReport.reportNumber}` : '',
+            it.labReport.reportDate ? `(${it.labReport.reportDate})` : '',
+          ]
             .filter(Boolean)
             .join(' '),
         ],
+        ['Report Comments', it.labReport.reportComments],
         ['Notes', it.notes],
       ]);
       if (!kv) return '';
+      const ocrBadge = it.gemstone.ocrExtracted
+        ? `<div class="ocr-provenance-badge" style="margin-top:0.55rem;">
+            <span class="ocr-provenance-tag">certificate_stated</span>
+            <span>Extracted from uploaded report — client-verified, pending physical lab verification by Rayan Gems Inc.</span>
+          </div>`
+        : '';
       return `
         <div class="dossier-section">
           <h4>${payload.items.length > 1 ? `Piece ${it.itemIndex} of ${payload.items.length}` : 'Item Specification'}</h4>
           ${kv}
+          ${ocrBadge}
         </div>
       `;
     })

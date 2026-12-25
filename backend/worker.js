@@ -1,28 +1,35 @@
 /**
- * Rayan Gems Inc. — Smart Jewelry Concierge Cloudflare Worker Gateway
+ * Rayan Gems Inc. — Smart Jewelry Concierge Cloudflare Worker Gateway (v2.2)
  *
  * Endpoints:
- *   GET  /api/health  -> Public capability status (never exposes secrets)
- *   POST /api/chat    -> Dual-API AI Concierge (Gemini / OpenAI) + Smart Parse pre-fill
- *   POST /api/submit  -> Hardened Resend email + photo/PDF attachment relay
+ *   GET  /api/health   -> Public capability status (never exposes secrets)
+ *   POST /api/chat     -> Dual-API AI Concierge (Gemini / OpenAI) + Smart Parse + action:"ocr_lab"
+ *   POST /api/ocr-lab  -> Opt-in Multimodal Gemological Lab Report OCR (GIA/AGL/GRS/SSEF/Gübelin/HRD/IGI)
+ *   POST /api/submit   -> Hardened Resend email + attachments + MineralAtlas dossier_${caseId}.json bridge
  *
  * Security Invariants:
- *   - All secrets (RESEND_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY) live ONLY in
- *     Cloudflare encrypted Worker Secrets.
+ *   - All secrets (RESEND_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY, TURNSTILE_SECRET_KEY)
+ *     live ONLY in Cloudflare encrypted Worker Secrets.
  *   - Zero client PII, photos, or certificates are stored in KV, R2, or GitHub.
- *   - Strict CORS Origin check, honeypot + timing guard, per-IP rate limiting,
- *     file size/count caps, and magic-byte MIME validation.
+ *   - Strict CORS Origin check, optional Turnstile verification (graceful fallback when unset),
+ *     honeypot guard, per-IP rate limiting, file size/count caps, and binary magic-byte validation.
  */
 
 import PERSONA_AND_RULES from '../concierge-brain/persona_and_rules.md';
 import CLIENT_GUIDANCE from '../concierge-brain/client_guidance.md';
+import LAB_OCR_RULES from '../concierge-brain/lab_ocr_rules.md';
 import GEMOLOGY_CONTEXT from '../concierge-brain/gemology_context.json';
 
 const MAX_FILES = 5;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024; // 25 MB safely under Resend's 40 MB email limit
+const MAX_OCR_BYTES = 6 * 1024 * 1024;    // 6 MB cap per Lab Report OCR scan
 const RATE_WINDOW_MS = 10 * 60 * 1000;    // 10-minute sliding window
 const RATE_LIMIT_CHAT = 30;               // 30 AI turns per IP / 10 min
+const RATE_LIMIT_OCR = 12;                // 12 OCR scans per IP / 10 min
 const RATE_LIMIT_SUBMIT = 8;              // 8 dossier submissions per IP / 10 min
+
+const OCR_PROVENANCE_DISCLAIMER =
+  'Extracted from uploaded report — client-verified, pending physical lab verification by Rayan Gems Inc.';
 
 // Soft per-isolate sliding-window rate limiter (zero external state cost)
 const rateBuckets = new Map();
@@ -37,7 +44,6 @@ function checkRateLimit(ip, bucketName, maxHits) {
   }
   list.push(now);
   rateBuckets.set(key, list);
-  // Prevent unbounded memory growth
   if (rateBuckets.size > 2000) {
     for (const [k, v] of rateBuckets) {
       if (!v.length || now - v[v.length - 1] > RATE_WINDOW_MS) rateBuckets.delete(k);
@@ -49,19 +55,16 @@ function checkRateLimit(ip, bucketName, maxHits) {
 /* ---------- CORS & Origin Validation ---------- */
 
 function getAllowedOrigins(env) {
-  const configured = (env.ALLOWED_ORIGIN || 'https://roshanravan.omg.lol')
+  return (env.ALLOWED_ORIGIN || 'https://roshanravan.omg.lol')
     .split(',')
     .map((s) => s.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  return configured;
 }
 
 function isOriginAllowed(origin, env) {
   if (!origin) return false;
   const clean = origin.replace(/\/+$/, '');
-  const allowed = getAllowedOrigins(env);
-  if (allowed.includes(clean)) return true;
-  // Allow localhost previews during development if ALLOW_LOCALHOST !== 'false'
+  if (getAllowedOrigins(env).includes(clean)) return true;
   if (env.ALLOW_LOCALHOST !== 'false' && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(clean)) {
     return true;
   }
@@ -92,13 +95,44 @@ function jsonResponse(body, status, origin, env) {
   });
 }
 
-/* ---------- Magic-Byte File Validation & Base64 Encoding ---------- */
+/* ---------- Optional Cloudflare Turnstile Verification ---------- */
+
+async function verifyTurnstile(token, clientIp, env) {
+  const secret = String(env.TURNSTILE_SECRET_KEY || '').trim();
+  if (!secret) {
+    // Graceful fallback to honeypot + rate limiting when Turnstile secret is not configured
+    return { ok: true, bypassed: true };
+  }
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) {
+    return { ok: false, error: 'Anti-bot verification token is missing. Please refresh and try again.' };
+  }
+  try {
+    const form = new URLSearchParams();
+    form.set('secret', secret);
+    form.set('response', cleanToken);
+    if (clientIp && clientIp !== '0.0.0.0') form.set('remoteip', clientIp);
+
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form.toString(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      return { ok: false, error: 'Anti-bot verification failed. Please retry or use WhatsApp Concierge.' };
+    }
+    return { ok: true, bypassed: false };
+  } catch {
+    return { ok: false, error: 'Unable to complete anti-bot verification right now.' };
+  }
+}
+
+/* ---------- Magic-Byte File Validation & Safe Base64 Encoding ---------- */
 
 function detectFileSignature(bytes) {
   if (!bytes || bytes.length < 4) return null;
-  // JPEG: FF D8 FF
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     bytes.length >= 8 &&
     bytes[0] === 0x89 &&
@@ -108,7 +142,6 @@ function detectFileSignature(bytes) {
   ) {
     return 'image/png';
   }
-  // WEBP: RIFF....WEBP
   if (
     bytes.length >= 12 &&
     bytes[0] === 0x52 &&
@@ -122,7 +155,6 @@ function detectFileSignature(bytes) {
   ) {
     return 'image/webp';
   }
-  // PDF: %PDF
   if (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
     return 'application/pdf';
   }
@@ -137,6 +169,17 @@ function uint8ToBase64(bytes) {
     binary += String.fromCharCode(...slice);
   }
   return btoa(binary);
+}
+
+function base64ToUint8(b64) {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+function utf8ToBase64(str) {
+  return uint8ToBase64(new TextEncoder().encode(str));
 }
 
 function sanitizeFilename(name, fallbackIdx) {
@@ -230,8 +273,9 @@ Leave unstated fields as empty string "". For laboratory use one of: GIA, AGL, G
 }
 
 async function callGemini({ env, systemPrompt, history, message, expectJson }) {
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  const primaryModel = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const modelsToTry = primaryModel === 'gemini-2.5-flash' ? ['gemini-2.5-flash', 'gemini-2.0-flash'] : [primaryModel];
 
   const contents = [];
   for (const h of (history || []).slice(-6)) {
@@ -243,31 +287,46 @@ async function callGemini({ env, systemPrompt, history, message, expectJson }) {
   }
   contents.push({ role: 'user', parts: [{ text: String(message).slice(0, 2000) }] });
 
-  const payload = {
-    systemInstruction: { parts: [{ text: systemPrompt }] },
-    contents,
-    generationConfig: {
-      temperature: expectJson ? 0.15 : 0.45,
-      maxOutputTokens: expectJson ? 900 : 650,
-      ...(expectJson ? { responseMimeType: 'application/json' } : {}),
-    },
-  };
+  let lastErr = new Error('GEMINI_UNAVAILABLE');
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const payload = {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: expectJson ? 0.15 : 0.4,
+        maxOutputTokens: expectJson ? 1024 : 900,
+        ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+        ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
+    };
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    throw new Error(`Gemini API HTTP ${res.status}`);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!res.ok) {
+      lastErr = new Error(`GEMINI_HTTP_${res.status}`);
+      if (res.status === 404 || res.status === 400 || res.status === 429) continue;
+      throw lastErr;
+    }
+
+    const data = await res.json();
+    const text = (data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '').trim();
+    if (text) return text;
+    lastErr = new Error('GEMINI_EMPTY_REPLY');
   }
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-  return text.trim();
+  throw lastErr;
 }
 
 async function callOpenAI({ env, systemPrompt, history, message, expectJson }) {
-  const model = env.OPENAI_MODEL || 'gpt-4o-mini';
+  const apiKey = String(env.OPENAI_API_KEY || '').trim();
+  const model = String(env.OPENAI_MODEL || 'gpt-4o-mini').trim();
   const messages = [{ role: 'system', content: systemPrompt }];
   for (const h of (history || []).slice(-6)) {
     if (!h?.content) continue;
@@ -281,9 +340,124 @@ async function callOpenAI({ env, systemPrompt, history, message, expectJson }) {
   const payload = {
     model,
     messages,
-    temperature: expectJson ? 0.15 : 0.45,
-    max_tokens: expectJson ? 900 : 650,
+    temperature: expectJson ? 0.15 : 0.4,
+    max_tokens: expectJson ? 1024 : 900,
     ...(expectJson ? { response_format: { type: 'json_object' } } : {}),
+  };
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(`OPENAI_HTTP_${res.status}`);
+  const data = await res.json();
+  return (data?.choices?.[0]?.message?.content || '').trim();
+}
+
+/* ---------- Opt-In Lab Report OCR (Gemini Multimodal / OpenAI Vision) ---------- */
+
+const OCR_FIELDS = [
+  'lab',
+  'reportNumber',
+  'reportDate',
+  'stoneType',
+  'caratWeight',
+  'color',
+  'clarity',
+  'cutShape',
+  'origin',
+  'treatment',
+  'measurements',
+  'comments',
+];
+
+async function callGeminiLabOcr({ env, mimeType, base64Data }) {
+  const apiKey = String(env.GEMINI_API_KEY || '').trim();
+  const primaryModel = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const modelsToTry = primaryModel === 'gemini-2.5-flash' ? ['gemini-2.5-flash', 'gemini-2.0-flash'] : [primaryModel];
+
+  let lastErr = new Error('GEMINI_OCR_UNAVAILABLE');
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const payload = {
+      systemInstruction: { parts: [{ text: LAB_OCR_RULES }] },
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: 'Inspect this uploaded file. If it is a gemological laboratory certificate, transcribe only the printed certificate fields into the required JSON. If it is a jewelry or gemstone photo, refuse OCR and set isLabCertificate to false.',
+            },
+            {
+              inlineData: {
+                mimeType,
+                data: base64Data,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.05,
+        maxOutputTokens: 1024,
+        responseMimeType: 'application/json',
+        ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
+    };
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      lastErr = new Error(`GEMINI_OCR_HTTP_${res.status}`);
+      if (res.status === 404 || res.status === 400 || res.status === 429) continue;
+      throw lastErr;
+    }
+    const data = await res.json();
+    const text = (data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '').trim();
+    if (text) return text;
+    lastErr = new Error('GEMINI_OCR_EMPTY');
+  }
+  throw lastErr;
+}
+
+async function callOpenAILabOcr({ env, mimeType, base64Data }) {
+  if (mimeType === 'application/pdf') {
+    throw new Error('PDF_UNSUPPORTED_ON_OPENAI');
+  }
+  const model = env.OPENAI_MODEL || 'gpt-4o-mini';
+  const payload = {
+    model,
+    temperature: 0.05,
+    max_tokens: 900,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: LAB_OCR_RULES },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'text',
+            text: 'Inspect this uploaded file. If it is a gemological laboratory certificate, transcribe only the printed fields into the required JSON. If it is a jewelry or gemstone photo, set isLabCertificate to false.',
+          },
+          {
+            type: 'image_url',
+            image_url: {
+              url: `data:${mimeType};base64,${base64Data}`,
+            },
+          },
+        ],
+      },
+    ],
   };
 
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -294,12 +468,128 @@ async function callOpenAI({ env, systemPrompt, history, message, expectJson }) {
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    throw new Error(`OpenAI API HTTP ${res.status}`);
-  }
+  if (!res.ok) throw new Error(`OpenAI OCR HTTP ${res.status}`);
   const data = await res.json();
   return (data?.choices?.[0]?.message?.content || '').trim();
 }
+
+function normalizeOcrResult(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/^```json\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+  const parsed = JSON.parse(cleaned);
+  const isLabCertificate = Boolean(parsed?.isLabCertificate);
+  const extracted = {};
+  for (const key of OCR_FIELDS) {
+    extracted[key] = isLabCertificate ? String(parsed?.extracted?.[key] || '').trim().slice(0, 240) : '';
+  }
+  return {
+    isLabCertificate,
+    refusalReason: isLabCertificate
+      ? ''
+      : String(
+          parsed?.refusalReason ||
+            'This does not appear to be an official gemological laboratory certificate. Rayan Gems Inc. never visually grades or authenticates jewelry from photos—please attach it as a regular reference photo instead.'
+        ).slice(0, 400),
+    extracted,
+  };
+}
+
+async function runLabOcrFlow({ bytes, env, origin, provider }) {
+  if (!bytes || bytes.length === 0) {
+    return jsonResponse({ ok: false, error: 'Empty file uploaded for Lab Report scan.' }, 400, origin, env);
+  }
+  if (bytes.length > MAX_OCR_BYTES) {
+    return jsonResponse({ ok: false, error: 'Lab report exceeds the 6 MB OCR scan limit. You can still attach it normally.' }, 413, origin, env);
+  }
+  const detectedMime = detectFileSignature(bytes);
+  if (!detectedMime) {
+    return jsonResponse(
+      { ok: false, error: 'Unsupported file format. Upload a JPG, PNG, WEBP, or PDF lab report.' },
+      400,
+      origin,
+      env
+    );
+  }
+
+  const base64Data = uint8ToBase64(bytes);
+
+  try {
+    const raw =
+      provider === 'gemini'
+        ? await callGeminiLabOcr({ env, mimeType: detectedMime, base64Data })
+        : await callOpenAILabOcr({ env, mimeType: detectedMime, base64Data });
+
+    const normalized = normalizeOcrResult(raw);
+    return jsonResponse(
+      {
+        ok: true,
+        provider,
+        provenance: 'certificate_stated',
+        disclaimer: OCR_PROVENANCE_DISCLAIMER,
+        ...normalized,
+      },
+      200,
+      origin,
+      env
+    );
+  } catch (err) {
+    if (err?.message === 'PDF_UNSUPPORTED_ON_OPENAI') {
+      return jsonResponse(
+        {
+          ok: false,
+          error:
+            'PDF OCR requires Gemini mode; please upload a clear screenshot/photo of the certificate or attach the PDF directly in the Photos & Paperwork step.',
+        },
+        422,
+        origin,
+        env
+      );
+    }
+    return jsonResponse(
+      { ok: false, error: 'Unable to scan the report right now. You can enter the lab number manually or attach the file.' },
+      502,
+      origin,
+      env
+    );
+  }
+}
+
+async function handleOcrLabMultipart(request, env, origin, clientIp) {
+  if (!isOriginAllowed(origin, env)) {
+    return jsonResponse({ ok: false, error: 'Origin not permitted.' }, 403, origin, env);
+  }
+  const provider = getActiveAiProvider(env);
+  if (provider === 'off') {
+    return jsonResponse({ ok: false, ocrEnabled: false, error: 'Lab OCR is disabled.' }, 503, origin, env);
+  }
+  if (!checkRateLimit(clientIp, 'ocr', RATE_LIMIT_OCR)) {
+    return jsonResponse({ ok: false, error: 'OCR rate limit reached. Please enter specs manually or attach the report.' }, 429, origin, env);
+  }
+
+  let formData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return jsonResponse({ ok: false, error: 'Expected multipart/form-data payload.' }, 400, origin, env);
+  }
+
+  const tsCheck = await verifyTurnstile(formData.get('cf_turnstile_token'), clientIp, env);
+  if (!tsCheck.ok) {
+    return jsonResponse({ ok: false, error: tsCheck.error }, 403, origin, env);
+  }
+
+  const file = formData.get('file');
+  if (!file || typeof file !== 'object' || typeof file.arrayBuffer !== 'function') {
+    return jsonResponse({ ok: false, error: 'Please select a lab report PDF or image to scan.' }, 400, origin, env);
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return runLabOcrFlow({ bytes, env, origin, provider });
+}
+
+/* ---------- Chat & Smart Parse Handler (/api/chat) ---------- */
 
 async function handleChat(request, env, origin, clientIp) {
   if (!isOriginAllowed(origin, env)) {
@@ -309,15 +599,39 @@ async function handleChat(request, env, origin, clientIp) {
   if (provider === 'off') {
     return jsonResponse({ ok: false, aiEnabled: false, error: 'AI concierge is disabled.' }, 503, origin, env);
   }
-  if (!checkRateLimit(clientIp, 'chat', RATE_LIMIT_CHAT)) {
-    return jsonResponse({ ok: false, error: 'Rate limit reached. Please continue using the guided dossier.' }, 429, origin, env);
-  }
 
   let body;
   try {
     body = await request.json();
   } catch {
     return jsonResponse({ ok: false, error: 'Invalid JSON payload.' }, 400, origin, env);
+  }
+
+  const tsCheck = await verifyTurnstile(body?.cf_turnstile_token, clientIp, env);
+  if (!tsCheck.ok) {
+    return jsonResponse({ ok: false, error: tsCheck.error }, 403, origin, env);
+  }
+
+  // Optional JSON-mode action: "ocr_lab" alias
+  if (body?.action === 'ocr_lab') {
+    if (!checkRateLimit(clientIp, 'ocr', RATE_LIMIT_OCR)) {
+      return jsonResponse({ ok: false, error: 'OCR rate limit reached.' }, 429, origin, env);
+    }
+    const b64 = String(body?.base64Data || '').replace(/^data:[^;]+;base64,/i, '').trim();
+    if (!b64 || b64.length > Math.ceil(MAX_OCR_BYTES * 1.4)) {
+      return jsonResponse({ ok: false, error: 'Invalid or oversized OCR payload.' }, 400, origin, env);
+    }
+    let bytes;
+    try {
+      bytes = base64ToUint8(b64);
+    } catch {
+      return jsonResponse({ ok: false, error: 'Invalid base64 data.' }, 400, origin, env);
+    }
+    return runLabOcrFlow({ bytes, env, origin, provider });
+  }
+
+  if (!checkRateLimit(clientIp, 'chat', RATE_LIMIT_CHAT)) {
+    return jsonResponse({ ok: false, error: 'Rate limit reached. Please continue using the guided dossier.' }, 429, origin, env);
   }
 
   const message = String(body?.message || '').trim();
@@ -366,9 +680,14 @@ async function handleChat(request, env, origin, clientIp) {
     }
 
     return jsonResponse({ ok: true, provider, reply: raw }, 200, origin, env);
-  } catch {
+  } catch (err) {
+    const code = /^(GEMINI|OPENAI)_[A-Z0-9_]+$/.test(err?.message || '') ? err.message : 'UPSTREAM_ERROR';
     return jsonResponse(
-      { ok: false, error: 'AI assistant is temporarily unavailable. Your guided intake dossier remains active.' },
+      {
+        ok: false,
+        code,
+        error: 'AI assistant is temporarily unavailable. Your guided intake dossier remains active.',
+      },
       502,
       origin,
       env
@@ -378,7 +697,7 @@ async function handleChat(request, env, origin, clientIp) {
 
 /* ---------- Luxury HTML Email Builder & Resend Relay (/api/submit) ---------- */
 
-function buildEmailHtml(dossier, attachmentSummaries) {
+function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
   const meta = dossier?.meta || {};
   const client = dossier?.client || {};
   const appraisal = dossier?.appraisal || null;
@@ -449,17 +768,20 @@ function buildEmailHtml(dossier, attachmentSummaries) {
         ['Gemstone / Species', g.speciesOrVariety],
         ['Shape / Cut', g.shapeOrCut],
         ['Carat / Dimensions', g.caratOrDimensions],
+        ['Measurements (Report)', g.measurements],
         ['Color / Clarity / Cut', [g.color, g.clarity, g.cutGrade].filter(Boolean).join(' · ')],
         ['Fancy Diamond', [g.fancyIntensity, g.fancyHue].filter(Boolean).join(' ')],
         ['Origin / Nat-LG', [g.naturalOrLab, g.originPreferenceOrClaim].filter(Boolean).join(' · ')],
         ['Treatment / Disclosure', g.treatmentStatus],
+        ['Observation Basis', g.observationBasis === 'certificate_stated' ? 'certificate_stated (pending physical lab verification)' : g.observationBasis],
         ['Metal', j.metal],
         ['Hallmarks / Signed House', [j.hallmarks, j.signedHouse].filter(Boolean).join(' · ')],
         ['Era / Provenance', j.eraOrPeriod],
         ['Purchase Date / Price', [j.dateOfPurchase, j.purchasePrice].filter(Boolean).join(' · ')],
         ['Condition', j.condition],
         ['Piece Count / Gross Wt', j.pieceCountOrGrossWeight],
-        ['Lab Report', [l.laboratory, l.reportNumber ? `#${l.reportNumber}` : ''].filter(Boolean).join(' ')],
+        ['Lab Report', [l.laboratory, l.reportNumber ? `#${l.reportNumber}` : '', l.reportDate ? `(${l.reportDate})` : ''].filter(Boolean).join(' ')],
+        ['Report Comments', l.reportComments],
         ['Box & Papers', l.originalBoxPapers],
         ['Notes', it.notes],
         ['FTC / Advisory Flags', flags.map((f) => `[${f.ruleId}] ${f.message}`).join(' | ')],
@@ -495,6 +817,7 @@ function buildEmailHtml(dossier, attachmentSummaries) {
       ${itemsBlock}
       ${attachBlock}
       <div style="margin-top:22px; padding:12px 14px; background:#faf8f4; border:1px solid #e7e0d2; border-radius:6px; font-size:12px; color:#5c5952;">
+        <strong>MineralAtlas Bridge:</strong> Structured JSON record attached as <code>${escapeHtml(jsonFilename)}</code> for direct import.<br />
         <strong>Advisory Intake Record:</strong> Submitted via Rayan Gems Smart Jewelry Concierge (${escapeHtml(meta.intakeEntry || 'web')}).
         All details are client-reported and subject to physical examination by Rayan Gems Inc.
       </div>
@@ -525,8 +848,13 @@ async function handleSubmit(request, env, origin, clientIp) {
   // Bot protection: honeypot must stay blank
   const honeypot = String(formData.get('hp_website') || '').trim();
   if (honeypot) {
-    // Return polite synthetic OK without delivering spam
     return jsonResponse({ ok: true, caseId: 'RG-FILTERED' }, 200, origin, env);
+  }
+
+  // Optional Turnstile verification (gracefully skipped if TURNSTILE_SECRET_KEY is unset)
+  const tsCheck = await verifyTurnstile(formData.get('cf_turnstile_token'), clientIp, env);
+  if (!tsCheck.ok) {
+    return jsonResponse({ ok: false, error: tsCheck.error }, 403, origin, env);
   }
 
   const rawDossier = formData.get('dossier_json');
@@ -547,8 +875,10 @@ async function handleSubmit(request, env, origin, clientIp) {
   const title = String(dossier?.meta?.title || 'Jewelry Concierge Inquiry').slice(0, 100);
   const clientEmail = String(dossier?.client?.email || '').trim();
 
-  // Validate and encode attachments
-  const rawFiles = formData.getAll('files[]').filter((entry) => entry && typeof entry === 'object' && typeof entry.arrayBuffer === 'function');
+  // Validate and encode client file attachments
+  const rawFiles = formData
+    .getAll('files[]')
+    .filter((entry) => entry && typeof entry === 'object' && typeof entry.arrayBuffer === 'function');
   if (rawFiles.length > MAX_FILES) {
     return jsonResponse({ ok: false, error: `Maximum of ${MAX_FILES} attachments allowed.` }, 400, origin, env);
   }
@@ -571,7 +901,10 @@ async function handleSubmit(request, env, origin, clientIp) {
     const detectedMime = detectFileSignature(bytes);
     if (!detectedMime) {
       return jsonResponse(
-        { ok: false, error: `Unsupported or invalid file format for "${sanitizeFilename(f.name, i + 1)}". Only JPG, PNG, WEBP, and PDF files are accepted.` },
+        {
+          ok: false,
+          error: `Unsupported or invalid file format for "${sanitizeFilename(f.name, i + 1)}". Only JPG, PNG, WEBP, and PDF files are accepted.`,
+        },
         400,
         origin,
         env
@@ -591,6 +924,21 @@ async function handleSubmit(request, env, origin, clientIp) {
     });
   }
 
+  // Milestone v2.1: Always attach canonical MineralAtlas-aligned dossier_${caseId}.json
+  const jsonFilename = `dossier_${caseId}.json`;
+  const canonicalJsonStr = `${JSON.stringify(dossier, null, 2)}\n`;
+  const jsonByteLen = new TextEncoder().encode(canonicalJsonStr).length;
+  resendAttachments.push({
+    filename: jsonFilename,
+    content: utf8ToBase64(canonicalJsonStr),
+    content_type: 'application/json',
+  });
+  attachmentSummaries.push({
+    filename: jsonFilename,
+    mimeType: 'application/json',
+    sizeBytes: jsonByteLen,
+  });
+
   const recipient = env.RECIPIENT_EMAIL || 'rayan.gems.inc@gmail.com';
   const sender = env.SENDER_EMAIL || 'Rayan Gems Concierge <onboarding@resend.dev>';
 
@@ -598,10 +946,10 @@ async function handleSubmit(request, env, origin, clientIp) {
     from: sender,
     to: [recipient],
     subject: `${waHeader} ${title}`,
-    html: buildEmailHtml(dossier, attachmentSummaries),
-    text: dossierText || JSON.stringify(dossier, null, 2),
+    html: buildEmailHtml(dossier, attachmentSummaries, jsonFilename),
+    text: dossierText || canonicalJsonStr,
     ...(clientEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) ? { reply_to: clientEmail } : {}),
-    ...(resendAttachments.length ? { attachments: resendAttachments } : {}),
+    attachments: resendAttachments,
   };
 
   try {
@@ -624,7 +972,12 @@ async function handleSubmit(request, env, origin, clientIp) {
       );
     }
 
-    return jsonResponse({ ok: true, caseId, emailId: resendJson?.id || null }, 200, origin, env);
+    return jsonResponse(
+      { ok: true, caseId, emailId: resendJson?.id || null, jsonAttachment: jsonFilename },
+      200,
+      origin,
+      env
+    );
   } catch {
     return jsonResponse({ ok: false, error: 'Unable to reach email delivery service.' }, 502, origin, env);
   }
@@ -648,9 +1001,12 @@ export default {
         {
           ok: true,
           service: 'rayan-gems-concierge',
+          version: '2.2',
           aiEnabled: provider !== 'off',
+          ocrEnabled: provider !== 'off',
           provider,
           submitEnabled: Boolean(env.RESEND_API_KEY),
+          turnstileRequired: Boolean(String(env.TURNSTILE_SECRET_KEY || '').trim()),
         },
         200,
         origin,
@@ -660,6 +1016,10 @@ export default {
 
     if (url.pathname === '/api/chat' && request.method === 'POST') {
       return handleChat(request, env, origin, clientIp);
+    }
+
+    if (url.pathname === '/api/ocr-lab' && request.method === 'POST') {
+      return handleOcrLabMultipart(request, env, origin, clientIp);
     }
 
     if (url.pathname === '/api/submit' && request.method === 'POST') {

@@ -115,23 +115,7 @@ a:hover {
   text-align: left;
 }
 
-/* Dual-Theme Official Brand Logos */
-.theme-logo-dark {
-  display: block;
-}
-
-.theme-logo-light {
-  display: none;
-}
-
-[data-theme="light"] .theme-logo-dark {
-  display: none;
-}
-
-[data-theme="light"] .theme-logo-light {
-  display: block;
-}
-
+/* Dual-Theme Official Brand Logos (Single Active WebP + Dynamic Swap) */
 .brand-crest-wrap {
   display: flex;
   align-items: center;
@@ -144,6 +128,7 @@ a:hover {
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.25));
+  transition: opacity var(--dur-fast) var(--ease-luxury);
 }
 
 [data-theme="light"] .brand-crest {
@@ -160,6 +145,71 @@ a:hover {
   height: clamp(86px, 11vw, 118px);
   width: auto;
   object-fit: contain;
+  transition: opacity var(--dur-fast) var(--ease-luxury);
+}
+
+.turnstile-mount {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  z-index: 95;
+}
+
+/* Opt-In Lab Report OCR Card & Provenance Badge */
+.ocr-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-hairline);
+  background: var(--accent-soft);
+}
+
+.ocr-panel-copy {
+  flex: 1 1 260px;
+}
+
+.ocr-panel-copy strong {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+}
+
+.ocr-panel-copy small {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+  margin-top: 0.14rem;
+  line-height: 1.4;
+}
+
+.ocr-provenance-badge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--status-info) 42%, transparent);
+  background: var(--status-info-bg);
+  font-size: 0.77rem;
+  color: var(--ink-primary);
+  line-height: 1.42;
+}
+
+.ocr-provenance-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in srgb, var(--status-info) 48%, transparent);
+  color: var(--status-info);
+  flex-shrink: 0;
 }
 
 .salon-banner-frame {

@@ -118,7 +118,14 @@ export function createEmptyItem(index = 1) {
     // Lab Report fields
     laboratory: '',
     reportNumber: '',
+    reportDate: '',
     originalBoxPapers: '',
+    ocrMeasurements: '',
+    ocrComments: '',
+    ocrExtracted: false,
+    ocrSourceFile: '',
+    ocrRefusalNotice: '',
+    observationBasis: 'client_reported',
     // Notes
     notes: '',
   };

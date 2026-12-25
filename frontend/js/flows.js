@@ -206,13 +206,94 @@ function renderInsightsHtml(insights) {
   `;
 }
 
-function renderLabFields(item, data, isTrade) {
+function renderLabFields(item, data, isTrade, ocrEnabled = false) {
   const labs = (data.labs.labs || []).map((l) => ({
     value: l.code,
     label: isTrade ? l.trade_label : l.retail_label,
   }));
   const selectedLab = (data.labs.labs || []).find((l) => l.code === item.laboratory);
+
+  const ocrBlock = ocrEnabled
+    ? `
+      <div class="field span-2">
+        <div class="ocr-panel">
+          <div class="ocr-panel-copy">
+            <strong>✦ Opt-In Lab Report Auto-Fill (GIA, AGL, GRS, SSEF, Gübelin, HRD, IGI)</strong>
+            <small>
+              Upload a clear PDF or image of a gemological certificate (max 6 MB) to transcribe printed specs automatically.
+              <em>Certificates only — jewelry photos are never graded or authenticated visually.</em>
+            </small>
+          </div>
+          <div>
+            <button type="button" class="btn btn-outline-gold btn-sm" data-action="trigger-lab-ocr" id="btnLabOcrScan">
+              ✦ Scan Lab Report (Auto-Fill Specs)
+            </button>
+            <input
+              type="file"
+              id="labOcrFileInput"
+              accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+              hidden
+            />
+          </div>
+        </div>
+      </div>
+    `
+    : '';
+
+  const provenanceBlock = item.ocrExtracted
+    ? `
+      <div class="field span-2">
+        <div class="ocr-provenance-badge" role="status">
+          <span class="ocr-provenance-tag">certificate_stated</span>
+          <span>
+            <strong>Extracted from uploaded report${item.ocrSourceFile ? ` (${escapeHtml(item.ocrSourceFile)})` : ''}</strong> —
+            client-verified, pending physical lab verification by Rayan Gems Inc. Please review every field below.
+          </span>
+        </div>
+      </div>
+    `
+    : '';
+
+  const refusalBlock = item.ocrRefusalNotice
+    ? `
+      <div class="field span-2">
+        <div class="insight-box is-warn">
+          <div class="insight-title">
+            <span>Lab Report Scan Declined (Not a Certificate)</span>
+            <span style="font-family:var(--font-mono); font-size:0.66rem;">GUARDRAIL</span>
+          </div>
+          <p>${escapeHtml(item.ocrRefusalNotice)}</p>
+        </div>
+      </div>
+    `
+    : '';
+
+  const extraOcrMeta =
+    item.reportDate || item.ocrMeasurements || item.ocrComments
+      ? `
+        <div class="field">
+          <label>Report Date (Certificate-Stated)</label>
+          <input type="text" class="input" data-bind="item.reportDate" value="${escapeHtml(item.reportDate)}" placeholder="e.g., 2023-05-14" />
+        </div>
+        <div class="field">
+          <label>Measurements (Certificate-Stated)</label>
+          <input type="text" class="input" data-bind="item.ocrMeasurements" value="${escapeHtml(item.ocrMeasurements)}" placeholder="e.g., 8.12 x 6.04 x 4.21 mm" />
+        </div>
+        ${
+          item.ocrComments
+            ? `<div class="field span-2">
+                <label>Certificate Comments (Verbatim)</label>
+                <input type="text" class="input" data-bind="item.ocrComments" value="${escapeHtml(item.ocrComments)}" />
+              </div>`
+            : ''
+        }
+      `
+      : '';
+
   return `
+    ${ocrBlock}
+    ${provenanceBlock}
+    ${refusalBlock}
     <div class="field">
       <label>Gemological Laboratory</label>
       <select class="select" data-bind="item.laboratory">
@@ -229,6 +310,7 @@ function renderLabFields(item, data, isTrade) {
         placeholder="${escapeHtml(selectedLab?.reportNumberHint || 'e.g., 2141438171 or GRS2024-081234')}"
       />
     </div>
+    ${extraOcrMeta}
   `;
 }
 
@@ -596,7 +678,7 @@ function renderRetailBuyStep(stepId, state, data) {
   `;
 }
 
-function renderRetailSellStep(stepId, state, data) {
+function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
   const isEstate = state.mode === 'estate';
   const item = state.items[state.activeItemIndex] || state.items[0];
   const metals = data.gemstones.metals.map((m) => ({ value: m.retail_label, label: m.retail_label }));
@@ -687,7 +769,7 @@ function renderRetailSellStep(stepId, state, data) {
       <p class="step-subcopy">Lab certificates and original signed boxes materially affect strategy and realization. If you have no paperwork, simply select "No Lab Report".</p>
       ${renderMultiItemBar(state)}
       <div class="form-grid">
-        ${renderLabFields(item, data, false)}
+        ${renderLabFields(item, data, false, ocrEnabled)}
         <div class="field span-2">
           <label>Original Box, Receipts, or Prior Appraisals</label>
           <input type="text" class="input" data-bind="item.originalBoxPapers" value="${escapeHtml(item.originalBoxPapers)}" placeholder="e.g., Original Cartier red box, 1984 purchase receipt, older appraisal…" />
@@ -768,7 +850,7 @@ function renderRetailSellStep(stepId, state, data) {
   `;
 }
 
-function renderTradeSpecsFields(state, data) {
+function renderTradeSpecsFields(state, data, ocrEnabled = false) {
   const isBuy = state.mode === 'trade-buy';
   const item = state.items[state.activeItemIndex] || state.items[0];
   const shapes = data.gemstones.diamond.shapes.map((s) => ({ value: s.trade_label, label: `${s.trade_label} — ${s.retail_label}` }));
@@ -809,7 +891,7 @@ function renderTradeSpecsFields(state, data) {
         <label>Clarity / Cut / Fluor</label>
         <input type="text" class="input" data-bind="item.clarity" value="${escapeHtml(item.clarity)}" placeholder="e.g., VVS2–VS1, 3EX, None–Faint, No BGM" />
       </div>
-      ${renderLabFields(item, data, true)}
+      ${renderLabFields(item, data, true, ocrEnabled)}
       <div class="field">
         <label>${isBuy ? 'Treatment Restrictions' : 'Treatment / Disclosure Status'}</label>
         <select class="select" data-bind="item.treatmentStatus">
@@ -858,7 +940,7 @@ function renderDealerContactFields(state) {
   `;
 }
 
-function renderTradeRapidSheet(state, data) {
+function renderTradeRapidSheet(state, data, ocrEnabled = false) {
   const isBuy = state.mode === 'trade-buy';
   return `
     <h2 class="step-heading">${isBuy ? '47th St Rapid RFQ &amp; Memo Sheet' : '47th St Rapid Trade Offer Sheet'}</h2>
@@ -897,7 +979,7 @@ function renderTradeRapidSheet(state, data) {
 
     <div class="rapid-section">
       <h3 class="rapid-section-title">2 · Technical Specifications</h3>
-      ${renderTradeSpecsFields(state, data)}
+      ${renderTradeSpecsFields(state, data, ocrEnabled)}
     </div>
 
     <div class="rapid-section">
@@ -955,8 +1037,8 @@ function renderTradeRapidSheet(state, data) {
   `;
 }
 
-function renderTradeBuyStep(stepId, state, data) {
-  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data);
+function renderTradeBuyStep(stepId, state, data, ocrEnabled = false) {
+  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data, ocrEnabled);
 
   if (stepId === 'request') {
     return `
@@ -977,7 +1059,7 @@ function renderTradeBuyStep(stepId, state, data) {
     return `
       <h2 class="step-heading">Technical Specifications</h2>
       <p class="step-subcopy">Enter exact grading, lab, and treatment requirements. Add multiple lines for multi-stone RFQs.</p>
-      ${renderTradeSpecsFields(state, data)}
+      ${renderTradeSpecsFields(state, data, ocrEnabled)}
     `;
   }
   if (stepId === 'terms') {
@@ -1013,8 +1095,8 @@ function renderTradeBuyStep(stepId, state, data) {
   `;
 }
 
-function renderTradeSellStep(stepId, state, data) {
-  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data);
+function renderTradeSellStep(stepId, state, data, ocrEnabled = false) {
+  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data, ocrEnabled);
 
   if (stepId === 'offer') {
     return `
@@ -1036,7 +1118,7 @@ function renderTradeSellStep(stepId, state, data) {
     return `
       <h2 class="step-heading">Merchandise Specifications</h2>
       <p class="step-subcopy">Provide exact weights, lab reports, treatment disclosures, and notable signatures or origins.</p>
-      ${renderTradeSpecsFields(state, data)}
+      ${renderTradeSpecsFields(state, data, ocrEnabled)}
     `;
   }
   if (stepId === 'terms') {
@@ -1083,7 +1165,7 @@ function renderTradeSellStep(stepId, state, data) {
   `;
 }
 
-function renderAppraisalStep(stepId, state, data) {
+function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
   const item = state.items[state.activeItemIndex] || state.items[0];
   const metals = data.gemstones.metals.map((m) => ({ value: m.retail_label, label: m.retail_label }));
 
@@ -1261,7 +1343,7 @@ function renderAppraisalStep(stepId, state, data) {
         ${
           item.includeGemLabDetails
             ? `
-              ${renderLabFields(item, data, false)}
+              ${renderLabFields(item, data, false, ocrEnabled)}
               <div class="field">
                 <label>Primary Gemstone / Diamond</label>
                 ${renderGemstoneSelector(item, data, false)}
@@ -1307,7 +1389,7 @@ function renderAppraisalStep(stepId, state, data) {
   `;
 }
 
-export function renderActiveStep(state, data) {
+export function renderActiveStep(state, data, { ocrEnabled = false } = {}) {
   if (state.submitted) {
     const meta = MODE_META[state.mode] || { title: 'Concierge Dossier' };
     return `
@@ -1334,10 +1416,10 @@ export function renderActiveStep(state, data) {
   let body = '';
 
   if (state.mode === 'retail-buy') body = renderRetailBuyStep(currentStep.id, state, data);
-  else if (state.mode === 'retail-sell' || state.mode === 'estate') body = renderRetailSellStep(currentStep.id, state, data);
-  else if (state.mode === 'trade-buy') body = renderTradeBuyStep(currentStep.id, state, data);
-  else if (state.mode === 'trade-sell') body = renderTradeSellStep(currentStep.id, state, data);
-  else if (state.mode === 'appraisal') body = renderAppraisalStep(currentStep.id, state, data);
+  else if (state.mode === 'retail-sell' || state.mode === 'estate') body = renderRetailSellStep(currentStep.id, state, data, ocrEnabled);
+  else if (state.mode === 'trade-buy') body = renderTradeBuyStep(currentStep.id, state, data, ocrEnabled);
+  else if (state.mode === 'trade-sell') body = renderTradeSellStep(currentStep.id, state, data, ocrEnabled);
+  else if (state.mode === 'appraisal') body = renderAppraisalStep(currentStep.id, state, data, ocrEnabled);
 
   const isRapid = state.layout === 'rapid';
   const isFirst = state.stepIndex === 0;
