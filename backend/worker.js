@@ -342,6 +342,7 @@ async function callGemini({ env, systemPrompt, history, message, expectJson }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(12000),
     });
     if (!res.ok) return { ok: false, status: res.status };
     const data = await res.json();
@@ -351,13 +352,18 @@ async function callGemini({ env, systemPrompt, history, message, expectJson }) {
 
   let lastStatus = 502;
   for (const model of modelsToTry) {
-    const r = await tryModel(model);
+    let r;
+    try {
+      r = await tryModel(model);
+    } catch {
+      r = { ok: false, status: 504 };
+    }
     if (r.ok) {
       cachedDiscoveredGeminiModel = model;
       return r.text;
     }
     lastStatus = r.status;
-    if (r.status !== 404 && r.status !== 400 && r.status !== 429 && !r.empty) {
+    if (![400, 404, 429, 500, 503, 504].includes(r.status) && !r.empty) {
       throw new Error(`GEMINI_HTTP_${r.status}`);
     }
   }
@@ -458,6 +464,7 @@ async function callGeminiLabOcr({ env, mimeType, base64Data }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(18000),
     });
     if (!res.ok) return { ok: false, status: res.status };
     const data = await res.json();
@@ -467,13 +474,18 @@ async function callGeminiLabOcr({ env, mimeType, base64Data }) {
 
   let lastStatus = 502;
   for (const model of modelsToTry) {
-    const r = await tryOcrModel(model);
+    let r;
+    try {
+      r = await tryOcrModel(model);
+    } catch {
+      r = { ok: false, status: 504 };
+    }
     if (r.ok) {
       cachedDiscoveredGeminiModel = model;
       return r.text;
     }
     lastStatus = r.status;
-    if (r.status !== 404 && r.status !== 400 && r.status !== 429 && !r.empty) {
+    if (![400, 404, 429, 500, 503, 504].includes(r.status) && !r.empty) {
       throw new Error(`GEMINI_OCR_HTTP_${r.status}`);
     }
   }
