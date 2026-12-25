@@ -115,20 +115,67 @@ a:hover {
   text-align: left;
 }
 
-.brand-monogram {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid var(--accent-hairline);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  display: grid;
-  place-items: center;
-  font-family: var(--font-serif);
-  font-size: 1.1rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+/* Dual-Theme Official Brand Logos */
+.theme-logo-dark {
+  display: block;
+}
+
+.theme-logo-light {
+  display: none;
+}
+
+[data-theme="light"] .theme-logo-dark {
+  display: none;
+}
+
+[data-theme="light"] .theme-logo-light {
+  display: block;
+}
+
+.brand-crest-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.brand-crest {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.25));
+}
+
+[data-theme="light"] .brand-crest {
+  filter: none;
+}
+
+.hero-crest-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.05rem;
+}
+
+.hero-crest {
+  height: clamp(86px, 11vw, 118px);
+  width: auto;
+  object-fit: contain;
+}
+
+.salon-banner-frame {
+  background: #ffffff;
+  border: 1px solid var(--accent-hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  justify-content: center;
+}
+
+.salon-banner-img {
+  width: 100%;
+  max-height: 92px;
+  object-fit: contain;
+  display: block;
 }
 
 .brand-title {
@@ -1704,14 +1751,12 @@ a:hover {
     gap: 0.5rem;
   }
 
-  .brand-monogram {
-    width: 32px;
-    height: 32px;
-    font-size: 0.95rem;
+  .brand-crest {
+    height: 31px;
   }
 
   .brand-name {
-    font-size: 1.06rem;
+    font-size: 1.02rem;
     white-space: nowrap;
   }
 

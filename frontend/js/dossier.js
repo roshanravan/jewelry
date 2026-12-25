@@ -440,13 +440,16 @@ export function renderDossierCard(containerEl, state, data) {
 
   containerEl.innerHTML = `
     <div class="print-letterhead">
-      <div>
-        <h1>Rayan Gems Inc. — Digital Case Dossier</h1>
-        <p>50 West 47th Street, #1101, New York, NY 10036 · Member, DDC &amp; WFDB · Gemologist &amp; Independent Appraiser</p>
-      </div>
-      <div style="text-align:right; font-family: monospace; font-size: 9pt;">
-        <div><strong>${escapeHtml(state.caseId)}</strong></div>
-        <div>${escapeHtml(dateStr)}</div>
+      <img src="./assets/rayan-gems-ny-banner.jpg" alt="Rayan Gems Inc. New York — Diamonds &amp; Gemstones" class="print-letterhead-banner" />
+      <div class="print-letterhead-meta">
+        <div>
+          <h1>Digital Case Dossier — ${escapeHtml(meta.title)}</h1>
+          <p>50 West 47th Street, #1101, New York, NY 10036 · +1 (646) 709-7217 · Member, DDC &amp; WFDB</p>
+        </div>
+        <div style="text-align:right; font-family: monospace; font-size: 9pt;">
+          <div><strong>${escapeHtml(state.caseId)}</strong></div>
+          <div>${escapeHtml(dateStr)}</div>
+        </div>
       </div>
     </div>
 
