@@ -1,6 +1,6 @@
 {
   "schema": "rayan.concierge.brain_context.v1",
-  "generatedUtc": "2026-12-25T15:11:19Z",
+  "generatedUtc": "2026-12-25T16:12:36Z",
   "authority": {
     "firm": "Rayan Gems Inc.",
     "established": "2006",
@@ -233,19 +233,58 @@
     }
   ],
   "commonMisnomers": [
-    "smoky topaz",
-    "paraiba topaz",
-    "golden topaz",
-    "mystic topaz",
-    "majorca cultured",
-    "majorica cultured",
-    "created ruby",
-    "brazilian emerald",
-    "balas ruby",
-    "evening emerald",
-    "herkimer diamond",
-    "bohemian ruby",
-    "cultured glass"
+    {
+      "phrase": "smoky topaz",
+      "caution": "Potentially misleading name; establish whether material is smoky quartz or topaz (FTC §23.26)."
+    },
+    {
+      "phrase": "paraiba topaz",
+      "caution": "Do not infer Paraíba tourmaline identity or treatment from this trade wording (FTC §23.26)."
+    },
+    {
+      "phrase": "golden topaz",
+      "caution": "Confirm mineral identity (citrine quartz vs. imperial/precious topaz) rather than color name."
+    },
+    {
+      "phrase": "mystic topaz",
+      "caution": "Verify substrate mineral and surface coating/diffusion treatment; name alone is not disclosure."
+    },
+    {
+      "phrase": "majorca cultured",
+      "caution": "Verify whether the item is an imitation glass/bead pearl; imitation pearls must NOT be called 'cultured' (FTC §23.21(a))."
+    },
+    {
+      "phrase": "majorica cultured",
+      "caution": "Imitation pearl brand must NOT be qualified as 'cultured' (FTC §23.21(a))."
+    },
+    {
+      "phrase": "created ruby",
+      "caution": "Confirm laboratory-grown origin and prominent qualification immediately preceding 'ruby' (FTC §23.25(b))."
+    },
+    {
+      "phrase": "brazilian emerald",
+      "caution": "Misnomer often applied to green tourmaline; confirm actual mineral species (FTC §23.26)."
+    },
+    {
+      "phrase": "balas ruby",
+      "caution": "Historical misnomer for red spinel; disclose actual species (FTC §23.26)."
+    },
+    {
+      "phrase": "evening emerald",
+      "caution": "Historical misnomer for peridot (olivine); disclose actual species (FTC §23.26)."
+    },
+    {
+      "phrase": "herkimer diamond",
+      "caution": "Doubly terminated quartz crystal, NOT diamond; clarify mineral species prominently (FTC §23.26)."
+    },
+    {
+      "phrase": "bohemian ruby",
+      "caution": "Historical misnomer for pyrope garnet or rose quartz; disclose actual species."
+    },
+    {
+      "phrase": "cultured glass",
+      "caution": "Contradictory wording; glass beads are imitation pearls, not cultured pearls (FTC §23.21(a))."
+    }
   ],
   "appraisalFunctionPurposeGuide": {
     "Insurance": "Retail Replacement Value",

@@ -727,7 +727,10 @@ def build_brain_context(
             {"term": t["term"], "species": t["species"], "status": t["standardizationStatus"]}
             for t in disclosures["tradeColorTerms"][:10]
         ],
-        "commonMisnomers": [m["phrase"] for m in disclosures["misnomers"]],
+        "commonMisnomers": [
+            {"phrase": m["phrase"], "caution": m["caution"]}
+            for m in disclosures["misnomers"]
+        ],
         "appraisalFunctionPurposeGuide": {
             k: v["recommendedPurpose"] for k, v in disclosures["appraisalPairings"].items()
         },
