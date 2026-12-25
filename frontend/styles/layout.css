@@ -150,9 +150,10 @@ a:hover {
 
 .turnstile-mount {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  z-index: 95;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 120;
+  pointer-events: auto;
 }
 
 /* Opt-In Lab Report OCR Card & Provenance Badge */

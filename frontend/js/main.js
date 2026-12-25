@@ -31,7 +31,7 @@ import {
 import { bindUploaderEvents } from './uploader.js';
 import { createHallmarkDecoder } from './helpers.js';
 import { createAiDesk } from './ai-desk.js';
-import { initTurnstile, initWebAnalytics, getTurnstileToken } from './turnstile.js';
+import { initTurnstile, initWebAnalytics, getTurnstileToken, warmTurnstileToken, isTurnstileErrorResponse } from './turnstile.js';
 
 const THEME_STORAGE_KEY = 'rg_concierge_theme';
 
@@ -282,6 +282,12 @@ function renderWorkspace() {
   refreshLiveDossier();
 
   if (AI_DESK) AI_DESK.updateVisibility();
+
+  // Gently pre-warm a single-use Turnstile token when entering the final dispatch step or Rapid Sheet
+  const steps = getStepsForMode(STATE.mode);
+  if (!STATE.submitted && (STATE.layout === 'rapid' || STATE.stepIndex === steps.length - 1)) {
+    warmTurnstileToken('submit');
+  }
 }
 
 function bindIntakeEvents() {
@@ -495,26 +501,45 @@ async function handleWebSubmit(btnEl) {
   try {
     const payload = buildDossierPayload(STATE, DATA);
     const formattedText = formatDossierText(STATE, DATA, { forWhatsApp: false });
-    const turnstileToken = await getTurnstileToken('submit');
 
-    const formData = new FormData();
-    formData.append('dossier_json', JSON.stringify(payload));
-    formData.append('dossier_text', formattedText);
-    formData.append('hp_website', STATE.hpWebsite || '');
-    formData.append('elapsed_ms', String(Date.now() - STATE.startedAtMs));
-    if (turnstileToken) formData.append('cf_turnstile_token', turnstileToken);
+    const submitWithToken = async (forceRefresh = false) => {
+      const turnstileToken = await getTurnstileToken('submit', { forceRefresh });
+      const formData = new FormData();
+      formData.append('dossier_json', JSON.stringify(payload));
+      formData.append('dossier_text', formattedText);
+      formData.append('hp_website', STATE.hpWebsite || '');
+      formData.append('elapsed_ms', String(Date.now() - STATE.startedAtMs));
+      if (turnstileToken) formData.append('cf_turnstile_token', turnstileToken);
 
-    for (const att of STATE.attachments) {
-      formData.append('files[]', att.file, att.name);
+      for (const att of STATE.attachments) {
+        formData.append('files[]', att.file, att.name);
+      }
+
+      const res = await fetch(`${endpoint}/api/submit`, {
+        method: 'POST',
+        body: formData,
+      });
+      const json = await res.json().catch(() => ({}));
+      return { res, json };
+    };
+
+    let { res, json } = await submitWithToken(false);
+
+    if (!res.ok && isTurnstileErrorResponse(res.status, json)) {
+      console.warn('[Dossier Submit] Turnstile 403 — refreshing token and retrying once', {
+        status: res.status,
+        code: json.code || 'TURNSTILE_403',
+        turnstileErrors: json.turnstileErrors || [],
+      });
+      ({ res, json } = await submitWithToken(true));
     }
 
-    const res = await fetch(`${endpoint}/api/submit`, {
-      method: 'POST',
-      body: formData,
-    });
-
-    const json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) {
+      console.warn('[Dossier Submit] Relay rejected submission', {
+        status: res.status,
+        code: json.code || `HTTP_${res.status}`,
+        turnstileErrors: json.turnstileErrors || [],
+      });
       throw new Error(json.error || `Relay returned status ${res.status}`);
     }
 
@@ -552,17 +577,37 @@ async function handleLabOcrScan(file, btnEl) {
   item.ocrRefusalNotice = '';
 
   try {
-    const turnstileToken = await getTurnstileToken('ocr_lab');
-    const fd = new FormData();
-    fd.append('file', file, file.name);
-    if (turnstileToken) fd.append('cf_turnstile_token', turnstileToken);
+    const ocrWithToken = async (forceRefresh = false) => {
+      const turnstileToken = await getTurnstileToken('ocr_lab', { forceRefresh });
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      if (turnstileToken) fd.append('cf_turnstile_token', turnstileToken);
 
-    const res = await fetch(`${endpoint}/api/ocr-lab`, {
-      method: 'POST',
-      body: fd,
-    });
-    const json = await res.json().catch(() => ({}));
+      const res = await fetch(`${endpoint}/api/ocr-lab`, {
+        method: 'POST',
+        body: fd,
+      });
+      const json = await res.json().catch(() => ({}));
+      return { res, json };
+    };
+
+    let { res, json } = await ocrWithToken(false);
+
+    if (!res.ok && isTurnstileErrorResponse(res.status, json)) {
+      console.warn('[Lab OCR] Turnstile 403 — refreshing token and retrying once', {
+        status: res.status,
+        code: json.code || 'TURNSTILE_403',
+        turnstileErrors: json.turnstileErrors || [],
+      });
+      ({ res, json } = await ocrWithToken(true));
+    }
+
     if (!res.ok || !json.ok) {
+      console.warn('[Lab OCR] Scan failed', {
+        status: res.status,
+        code: json.code || `HTTP_${res.status}`,
+        turnstileErrors: json.turnstileErrors || [],
+      });
       throw new Error(json.error || `OCR service returned ${res.status}`);
     }
 

@@ -105,7 +105,12 @@ async function verifyTurnstile(token, clientIp, env) {
   }
   const cleanToken = String(token || '').trim();
   if (!cleanToken) {
-    return { ok: false, error: 'Anti-bot verification token is missing. Please refresh and try again.' };
+    return {
+      ok: false,
+      code: 'TURNSTILE_MISSING',
+      turnstileErrors: ['missing-input-response'],
+      error: 'Anti-bot verification token is missing. Please retry or refresh.',
+    };
   }
   try {
     const form = new URLSearchParams();
@@ -120,11 +125,25 @@ async function verifyTurnstile(token, clientIp, env) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
-      return { ok: false, error: 'Anti-bot verification failed. Please retry or use WhatsApp Concierge.' };
+      const codes = Array.isArray(data['error-codes']) ? data['error-codes'].slice(0, 4) : ['verification-failed'];
+      const isExpired = codes.includes('timeout-or-duplicate');
+      return {
+        ok: false,
+        code: isExpired ? 'TURNSTILE_EXPIRED' : 'TURNSTILE_FAILED',
+        turnstileErrors: codes,
+        error: isExpired
+          ? 'Verification token expired—refreshing automatically.'
+          : 'Anti-bot verification failed. Please retry or use WhatsApp Concierge.',
+      };
     }
     return { ok: true, bypassed: false };
   } catch {
-    return { ok: false, error: 'Unable to complete anti-bot verification right now.' };
+    return {
+      ok: false,
+      code: 'TURNSTILE_UNAVAILABLE',
+      turnstileErrors: ['siteverify-network-error'],
+      error: 'Unable to complete anti-bot verification right now.',
+    };
   }
 }
 
@@ -584,16 +603,30 @@ async function runLabOcrFlow({ bytes, env, origin, provider }) {
   const base64Data = uint8ToBase64(bytes);
 
   try {
-    const raw =
-      provider === 'gemini'
-        ? await callGeminiLabOcr({ env, mimeType: detectedMime, base64Data })
-        : await callOpenAILabOcr({ env, mimeType: detectedMime, base64Data });
+    let usedProvider = provider;
+    let raw;
+    try {
+      raw =
+        provider === 'gemini'
+          ? await callGeminiLabOcr({ env, mimeType: detectedMime, base64Data })
+          : await callOpenAILabOcr({ env, mimeType: detectedMime, base64Data });
+    } catch (primaryErr) {
+      if (provider === 'gemini' && detectedMime !== 'application/pdf' && String(env.OPENAI_API_KEY || '').trim()) {
+        usedProvider = 'openai';
+        raw = await callOpenAILabOcr({ env, mimeType: detectedMime, base64Data });
+      } else if (provider === 'openai' && String(env.GEMINI_API_KEY || '').trim()) {
+        usedProvider = 'gemini';
+        raw = await callGeminiLabOcr({ env, mimeType: detectedMime, base64Data });
+      } else {
+        throw primaryErr;
+      }
+    }
 
     const normalized = normalizeOcrResult(raw);
     return jsonResponse(
       {
         ok: true,
-        provider,
+        provider: usedProvider,
         provenance: 'certificate_stated',
         disclaimer: OCR_PROVENANCE_DISCLAIMER,
         ...normalized,
@@ -607,6 +640,7 @@ async function runLabOcrFlow({ bytes, env, origin, provider }) {
       return jsonResponse(
         {
           ok: false,
+          code: 'OCR_PDF_UNSUPPORTED',
           error:
             'PDF OCR requires Gemini mode; please upload a clear screenshot/photo of the certificate or attach the PDF directly in the Photos & Paperwork step.',
         },
@@ -615,8 +649,13 @@ async function runLabOcrFlow({ bytes, env, origin, provider }) {
         env
       );
     }
+    const code = /^(GEMINI|OPENAI)_[A-Z0-9_]+$/.test(err?.message || '') ? err.message : 'OCR_UPSTREAM_ERROR';
     return jsonResponse(
-      { ok: false, error: 'Unable to scan the report right now. You can enter the lab number manually or attach the file.' },
+      {
+        ok: false,
+        code,
+        error: 'Unable to scan the report right now. You can enter the lab number manually or attach the file.',
+      },
       502,
       origin,
       env
@@ -645,7 +684,12 @@ async function handleOcrLabMultipart(request, env, origin, clientIp) {
 
   const tsCheck = await verifyTurnstile(formData.get('cf_turnstile_token'), clientIp, env);
   if (!tsCheck.ok) {
-    return jsonResponse({ ok: false, error: tsCheck.error }, 403, origin, env);
+    return jsonResponse(
+      { ok: false, code: tsCheck.code, turnstileErrors: tsCheck.turnstileErrors, error: tsCheck.error },
+      403,
+      origin,
+      env
+    );
   }
 
   const file = formData.get('file');
@@ -765,7 +809,12 @@ async function handleChat(request, env, origin, clientIp) {
 
   const tsCheck = await verifyTurnstile(body?.cf_turnstile_token, clientIp, env);
   if (!tsCheck.ok) {
-    return jsonResponse({ ok: false, error: tsCheck.error }, 403, origin, env);
+    return jsonResponse(
+      { ok: false, code: tsCheck.code, turnstileErrors: tsCheck.turnstileErrors, error: tsCheck.error },
+      403,
+      origin,
+      env
+    );
   }
 
   // Optional JSON-mode action: "ocr_lab" alias
@@ -1045,7 +1094,12 @@ async function handleSubmit(request, env, origin, clientIp) {
   // Optional Turnstile verification (gracefully skipped if TURNSTILE_SECRET_KEY is unset)
   const tsCheck = await verifyTurnstile(formData.get('cf_turnstile_token'), clientIp, env);
   if (!tsCheck.ok) {
-    return jsonResponse({ ok: false, error: tsCheck.error }, 403, origin, env);
+    return jsonResponse(
+      { ok: false, code: tsCheck.code, turnstileErrors: tsCheck.turnstileErrors, error: tsCheck.error },
+      403,
+      origin,
+      env
+    );
   }
 
   const rawDossier = formData.get('dossier_json');

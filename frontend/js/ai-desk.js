@@ -10,7 +10,7 @@
 
 import { CONCIERGE_CONFIG } from '../config.js';
 import { escapeHtml } from './dossier.js';
-import { getTurnstileToken } from './turnstile.js';
+import { getTurnstileToken, warmTurnstileToken, isTurnstileErrorResponse } from './turnstile.js';
 
 const STARTER_CHIPS_BY_MODE = {
   landing: [
@@ -210,6 +210,7 @@ export function createAiDesk({
     renderMessages();
     drawerEl.hidden = false;
     backdropEl.hidden = false;
+    warmTurnstileToken('chat');
     if (focusForParse) {
       inputEl.placeholder =
         'Example: "Inherited 1930s platinum ring, ~2.2ct emerald-cut green stone, GIA #2141438171, seeking estate appraisal"…';
@@ -279,35 +280,56 @@ export function createAiDesk({
     renderMessages();
 
     try {
-      const turnstileToken = await getTurnstileToken(action === 'parse' ? 'parse' : 'chat');
       const missingFields = computeMissingFields(state);
+      const tokenAction = action === 'parse' ? 'parse' : 'chat';
 
-      const res = await fetch(`${endpoint}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          mode: state?.mode || 'landing',
-          message: text,
-          history: history.slice(-7, -2).map((h) => ({ role: h.role, content: h.content })),
-          cf_turnstile_token: turnstileToken || undefined,
-          dossierSummary: state?.mode
-            ? {
-                caseId: state.caseId,
-                mode: state.mode,
-                intakeEntry: state.intakeEntry,
-                pieceCount: state.items?.length || 1,
-                activeItem: state.items[state.activeItemIndex] || {},
-                appraisal: state.mode === 'appraisal' ? state.appraisal : undefined,
-                missingFields: missingFields.slice(0, 6),
-              }
-            : null,
-        }),
-      });
+      const postWithToken = async (forceRefresh = false) => {
+        const turnstileToken = await getTurnstileToken(tokenAction, { forceRefresh });
+        const res = await fetch(`${endpoint}/api/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            mode: state?.mode || 'landing',
+            message: text,
+            history: history.slice(-7, -2).map((h) => ({ role: h.role, content: h.content })),
+            cf_turnstile_token: turnstileToken || undefined,
+            dossierSummary: state?.mode
+              ? {
+                  caseId: state.caseId,
+                  mode: state.mode,
+                  intakeEntry: state.intakeEntry,
+                  pieceCount: state.items?.length || 1,
+                  activeItem: state.items[state.activeItemIndex] || {},
+                  appraisal: state.mode === 'appraisal' ? state.appraisal : undefined,
+                  missingFields: missingFields.slice(0, 6),
+                }
+              : null,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        return { res, json };
+      };
 
-      const data = await res.json().catch(() => ({}));
+      let { res, json: data } = await postWithToken(false);
+
+      // Retry once with a freshly minted Turnstile token on 403 token expiry/failure
+      if (!res.ok && isTurnstileErrorResponse(res.status, data)) {
+        console.warn('[Concierge AI] Turnstile 403 — refreshing token and retrying once', {
+          status: res.status,
+          code: data.code || 'TURNSTILE_403',
+          turnstileErrors: data.turnstileErrors || [],
+        });
+        ({ res, json: data } = await postWithToken(true));
+      }
+
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Concierge AI is temporarily unavailable.');
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        err.code = data.code || `HTTP_${res.status}`;
+        err.turnstileErrors = data.turnstileErrors || [];
+        err.isTurnstile = isTurnstileErrorResponse(res.status, data);
+        throw err;
       }
 
       history.pop();
@@ -332,15 +354,24 @@ export function createAiDesk({
         });
       }
       renderMessages();
+      // Gently pre-warm next single-use token for smooth follow-up turns
+      warmTurnstileToken('chat');
     } catch (err) {
-      history.pop();
-      history.push({
-        role: 'assistant',
-        content:
-          'The live AI assistant is momentarily unavailable. All guided intake flows, gemological insights, and dossier submissions remain 100% active.',
+      console.warn('[Concierge AI] Request failed', {
+        status: err?.status || 0,
+        code: err?.code || 'NETWORK_ERROR',
+        turnstileErrors: err?.turnstileErrors || [],
+        message: err?.message || 'unknown',
       });
+      history.pop();
+      const friendlyMsg = err?.isTurnstile
+        ? 'Security verification could not complete for this message—please try sending once more or refresh the page. Your guided dossier remains fully active.'
+        : err?.status === 429
+          ? 'The Concierge Desk is pacing requests right now. Please wait a moment or continue completing your Digital Case Dossier.'
+          : 'The live AI assistant is momentarily unavailable. All guided intake flows, gemological insights, and dossier submissions remain 100% active.';
+      history.push({ role: 'assistant', content: friendlyMsg });
       renderMessages();
-      if (err?.message) onNotify('AI Desk unavailable — continuing with built-in concierge guidance.');
+      onNotify(err?.isTurnstile ? 'Security check needed — please retry your message.' : 'AI Desk temporarily unavailable — guided dossier remains active.');
     } finally {
       busy = false;
       sendBtn.disabled = false;
