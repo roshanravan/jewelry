@@ -272,10 +272,49 @@ Leave unstated fields as empty string "". For laboratory use one of: GIA, AGL, G
   ].join('\n\n');
 }
 
+let cachedDiscoveredGeminiModel = null;
+
+async function discoverActiveGeminiModel(apiKey) {
+  if (cachedDiscoveredGeminiModel) return cachedDiscoveredGeminiModel;
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+      headers: { 'x-goog-api-key': apiKey },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const candidates = (data?.models || []).filter(
+      (m) =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /flash/i.test(m.name || '') &&
+        !/audio|tts|image|exp|thinking|embedding/i.test(m.name || '')
+    );
+    // Prefer latest stable 2.5 / 3.x flash model
+    candidates.sort((a, b) => String(b.name).localeCompare(String(a.name)));
+    const picked = candidates[0]?.name?.replace(/^models\//, '') || null;
+    if (picked) cachedDiscoveredGeminiModel = picked;
+    return picked;
+  } catch {
+    return null;
+  }
+}
+
+async function getGeminiCandidateModels(env, apiKey) {
+  const primary = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  const list = [
+    primary,
+    cachedDiscoveredGeminiModel,
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-2.0-flash',
+  ].filter(Boolean);
+  return [...new Set(list)];
+}
+
 async function callGemini({ env, systemPrompt, history, message, expectJson }) {
   const apiKey = String(env.GEMINI_API_KEY || '').trim();
-  const primaryModel = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const modelsToTry = primaryModel === 'gemini-2.5-flash' ? ['gemini-2.5-flash', 'gemini-2.0-flash'] : [primaryModel];
+  const modelsToTry = await getGeminiCandidateModels(env, apiKey);
 
   const contents = [];
   for (const h of (history || []).slice(-6)) {
@@ -287,8 +326,7 @@ async function callGemini({ env, systemPrompt, history, message, expectJson }) {
   }
   contents.push({ role: 'user', parts: [{ text: String(message).slice(0, 2000) }] });
 
-  let lastErr = new Error('GEMINI_UNAVAILABLE');
-  for (const model of modelsToTry) {
+  const tryModel = async (model) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const payload = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -300,28 +338,38 @@ async function callGemini({ env, systemPrompt, history, message, expectJson }) {
         ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
-
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(payload),
     });
-
-    if (!res.ok) {
-      lastErr = new Error(`GEMINI_HTTP_${res.status}`);
-      if (res.status === 404 || res.status === 400 || res.status === 429) continue;
-      throw lastErr;
-    }
-
+    if (!res.ok) return { ok: false, status: res.status };
     const data = await res.json();
     const text = (data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '').trim();
-    if (text) return text;
-    lastErr = new Error('GEMINI_EMPTY_REPLY');
+    return text ? { ok: true, text } : { ok: false, status: 500, empty: true };
+  };
+
+  let lastStatus = 502;
+  for (const model of modelsToTry) {
+    const r = await tryModel(model);
+    if (r.ok) {
+      cachedDiscoveredGeminiModel = model;
+      return r.text;
+    }
+    lastStatus = r.status;
+    if (r.status !== 404 && r.status !== 400 && r.status !== 429 && !r.empty) {
+      throw new Error(`GEMINI_HTTP_${r.status}`);
+    }
   }
-  throw lastErr;
+
+  // Self-healing discovery fallback if all static model names returned 404
+  const discovered = await discoverActiveGeminiModel(apiKey);
+  if (discovered && !modelsToTry.includes(discovered)) {
+    const r = await tryModel(discovered);
+    if (r.ok) return r.text;
+    lastStatus = r.status;
+  }
+  throw new Error(`GEMINI_HTTP_${lastStatus}`);
 }
 
 async function callOpenAI({ env, systemPrompt, history, message, expectJson }) {
@@ -377,11 +425,9 @@ const OCR_FIELDS = [
 
 async function callGeminiLabOcr({ env, mimeType, base64Data }) {
   const apiKey = String(env.GEMINI_API_KEY || '').trim();
-  const primaryModel = String(env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
-  const modelsToTry = primaryModel === 'gemini-2.5-flash' ? ['gemini-2.5-flash', 'gemini-2.0-flash'] : [primaryModel];
+  const modelsToTry = await getGeminiCandidateModels(env, apiKey);
 
-  let lastErr = new Error('GEMINI_OCR_UNAVAILABLE');
-  for (const model of modelsToTry) {
+  const tryOcrModel = async (model) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const payload = {
       systemInstruction: { parts: [{ text: LAB_OCR_RULES }] },
@@ -408,26 +454,36 @@ async function callGeminiLabOcr({ env, mimeType, base64Data }) {
         ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
-
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) {
-      lastErr = new Error(`GEMINI_OCR_HTTP_${res.status}`);
-      if (res.status === 404 || res.status === 400 || res.status === 429) continue;
-      throw lastErr;
-    }
+    if (!res.ok) return { ok: false, status: res.status };
     const data = await res.json();
     const text = (data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '').trim();
-    if (text) return text;
-    lastErr = new Error('GEMINI_OCR_EMPTY');
+    return text ? { ok: true, text } : { ok: false, status: 500, empty: true };
+  };
+
+  let lastStatus = 502;
+  for (const model of modelsToTry) {
+    const r = await tryOcrModel(model);
+    if (r.ok) {
+      cachedDiscoveredGeminiModel = model;
+      return r.text;
+    }
+    lastStatus = r.status;
+    if (r.status !== 404 && r.status !== 400 && r.status !== 429 && !r.empty) {
+      throw new Error(`GEMINI_OCR_HTTP_${r.status}`);
+    }
   }
-  throw lastErr;
+  const discovered = await discoverActiveGeminiModel(apiKey);
+  if (discovered && !modelsToTry.includes(discovered)) {
+    const r = await tryOcrModel(discovered);
+    if (r.ok) return r.text;
+    lastStatus = r.status;
+  }
+  throw new Error(`GEMINI_OCR_HTTP_${lastStatus}`);
 }
 
 async function callOpenAILabOcr({ env, mimeType, base64Data }) {
