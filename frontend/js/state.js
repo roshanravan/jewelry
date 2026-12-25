@@ -22,7 +22,7 @@ export const MODE_META = {
     waTag: 'RETAIL-SELL',
     tone: 'retail',
     title: 'Private Sale & Consignment Advisory',
-    subtitle: 'Objective exit strategy: private placement, direct acquisition, re-certification, or auction.',
+    subtitle: 'Sell with advisory, not guesswork—outright purchase, consignment, or confidential placement across our global buyer network.',
     supportsMultiItem: true,
     supportsRapidMode: false,
   },
@@ -32,7 +32,7 @@ export const MODE_META = {
     waTag: 'ESTATE',
     tone: 'retail',
     title: 'Inherited & Estate Collection Advisory',
-    subtitle: 'Discreet guidance for families, executors, and estate attorneys—from single heirlooms to full collections.',
+    subtitle: 'Discreet, advisory-first triage and global private placement for families, executors, and estate attorneys.',
     supportsMultiItem: true,
     supportsRapidMode: false,
   },
@@ -167,6 +167,9 @@ export function createInitialState(mode = null) {
       desiredValue: '',
       hasInsurance: '',
       policyNumber: '',
+      deliveryPreference: 'insurance_direct_quote', // 'insurance_direct_quote' | 'rayan_indepth_appraisal' | 'both'
+      showAdvancedDelivery: false,
+      feeConfirmationAcknowledged: false,
     },
     commercial: {
       submissionType: mode === 'estate' ? 'Inherited / Estate Collection' : '',
@@ -221,6 +224,35 @@ export function loadDraft() {
     parsed.attachments = [];
     if (!Array.isArray(parsed.items) || parsed.items.length === 0) {
       parsed.items = [createEmptyItem(1)];
+    }
+    if (!parsed.appraisal || typeof parsed.appraisal !== 'object') {
+      parsed.appraisal = {
+        function: '',
+        functionOther: '',
+        purpose: '',
+        purposeOther: '',
+        desiredValue: '',
+        hasInsurance: '',
+        policyNumber: '',
+        deliveryPreference: 'insurance_direct_quote',
+        showAdvancedDelivery: false,
+        feeConfirmationAcknowledged: false,
+      };
+    } else {
+      if (
+        !['insurance_direct_quote', 'rayan_indepth_appraisal', 'both'].includes(
+          parsed.appraisal.deliveryPreference
+        )
+      ) {
+        parsed.appraisal.deliveryPreference = 'insurance_direct_quote';
+      }
+      if (typeof parsed.appraisal.showAdvancedDelivery !== 'boolean') {
+        parsed.appraisal.showAdvancedDelivery =
+          parsed.appraisal.deliveryPreference !== 'insurance_direct_quote';
+      }
+      if (typeof parsed.appraisal.feeConfirmationAcknowledged !== 'boolean') {
+        parsed.appraisal.feeConfirmationAcknowledged = false;
+      }
     }
     return parsed;
   } catch {

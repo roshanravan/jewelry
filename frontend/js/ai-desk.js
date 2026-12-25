@@ -57,9 +57,9 @@ const STARTER_CHIPS_BY_MODE = {
     { label: "What's missing in my offer?", prompt: "What's missing in my current Trade Offer dossier?" },
   ],
   appraisal: [
+    { label: 'Insurance vs. In-Depth Appraisal', prompt: 'Should I use the Insurance Company track, Rayan Gems Inc. In-Depth Appraisal, or Both?' },
     { label: 'Insurance (RRV) vs. Estate (FMV)', prompt: 'When should an appraisal use Retail Replacement Value vs. Fair Market Value?' },
-    { label: 'Appraisal prep checklist', prompt: 'What paperwork and photos should I prepare for an appraisal take-in?' },
-    { label: 'Lab Report OCR tips', prompt: 'How does the opt-in Lab Report Auto-Fill work, and what counts as certificate-stated?' },
+    { label: 'Prior appraisals & Lab OCR', prompt: 'Can I upload a prior third-party appraisal or scan a lab report, and how are they treated?' },
     { label: "What's missing in my take-in?", prompt: "What's missing in my current appraisal take-in dossier?" },
   ],
 };
@@ -82,6 +82,12 @@ function computeMissingFields(state) {
     if (!state.appraisal?.purpose) missing.push('Purpose of Appraisal (e.g., Retail Replacement Value, Fair Market Value)');
     if (!state.appraisal?.desiredValue?.trim()) missing.push('Desired Value / reference figure');
     if (!state.appraisal?.hasInsurance) missing.push('Insurance Company (Yes/No/Maybe)');
+    if (
+      ['rayan_indepth_appraisal', 'both'].includes(state.appraisal?.deliveryPreference) &&
+      !state.appraisal?.feeConfirmationAcknowledged
+    ) {
+      missing.push('Scope, turnaround & potential additional fee confirmation checkbox');
+    }
     if (!item0.itemType) missing.push('Type of Item');
     if (!item0.condition) missing.push('Condition of Item');
   } else if (state.mode === 'retail-buy') {
@@ -339,6 +345,15 @@ export function createAiDesk({
                   pieceCount: state.items?.length || 1,
                   activeItem: state.items[state.activeItemIndex] || {},
                   appraisal: state.mode === 'appraisal' ? state.appraisal : undefined,
+                  appraisalDeliveryPreference:
+                    state.mode === 'appraisal'
+                      ? state.appraisal?.deliveryPreference || 'insurance_direct_quote'
+                      : undefined,
+                  feeConfirmationAcknowledged:
+                    state.mode === 'appraisal'
+                      ? Boolean(state.appraisal?.feeConfirmationAcknowledged)
+                      : undefined,
+                  referenceDocsCount: (state.attachments || []).filter((a) => a.isReferenceDoc).length,
                   missingFields: missingFields.slice(0, 6),
                 }
               : null,

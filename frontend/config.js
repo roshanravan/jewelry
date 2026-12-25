@@ -32,9 +32,7 @@ export const CONCIERGE_CONFIG = {
     instagram: 'https://www.instagram.com/rayan.gems.inc/',
     linkedin: 'https://www.linkedin.com/in/farshid-roshanravan/',
     facebook: 'https://www.facebook.com/rayan.gems.inc',
-    twitter: 'https://twitter.com/Roshanravan',
     tiktok: 'https://www.tiktok.com/@rayangemsinc',
-    keybase: 'https://keybase.io/roshanravan',
     vcard: 'https://roshanravan.omg.lol/vcard.vcf',
     privacy:
       'https://s3.privyr.com/privacy/privacy-policy.html?d=eyJlbWFpbCI6InJheWFuLmdlbXMuaW5jQGdtYWlsLmNvbSIsImNvbXBhbnkiOiJSYXlhbiBHZW1zIEluYyIsImdlbl9hdCI6IjIwMjItMDctMjZUMDA6NDk6MjMuNzM3WiJ9',

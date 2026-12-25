@@ -115,6 +115,10 @@
     }
   ],
   "dossierStructure": {
+    "appraisalDeliveryPreference": "insurance_direct_quote | rayan_indepth_appraisal | both (appraisal mode)",
+    "feeConfirmationAcknowledged": "boolean (required true when rayan_indepth_appraisal or both)",
+    "referenceDocsCount": "number (count of client-supplied prior appraisals, invoices, estate schedules, or supporting docs)",
+    "referenceDocProvenance": "client_supplied_unverified (present when referenceDocsCount > 0)",
     "meta": {
       "caseId": "string (RG-YYMM-XXXX)",
       "createdUtc": "ISO-8601 UTC timestamp",
@@ -138,6 +142,8 @@
       "preferredChannel": "Email | WhatsApp | Phone"
     },
     "appraisal": {
+      "appraisalDeliveryPreference": "insurance_direct_quote | rayan_indepth_appraisal | both",
+      "feeConfirmationAcknowledged": "boolean",
       "function": "Insurance | Resale | Estate planning | Divorce settlement | Donation | Bankruptcy | Collateral | Damage | Hypothetical | Barter | Liquidation | Other",
       "functionOther": "string",
       "purpose": "Retail Replacement Value | Fair Market Value | Liquidation Value | Wholesale Value | Other",
@@ -206,7 +212,9 @@
       {
         "filename": "string",
         "mimeType": "string",
-        "sizeBytes": "number"
+        "sizeBytes": "number",
+        "documentRole": "reference_document | item_photo",
+        "provenance": "client_supplied_unverified"
       }
     ],
     "generalNotes": "string"

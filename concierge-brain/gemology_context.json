@@ -299,6 +299,54 @@
     "Hypothetical": "Retail Replacement Value",
     "Barter": "Fair Market Value"
   },
+  "appraisalServiceMechanics": {
+    "defaultTrack": {
+      "value": "insurance_direct_quote",
+      "uiLabel": "Insurance Company",
+      "typicalShare": "Approximately 99% of routine insurance-quote inquiries",
+      "postReviewPartnerWorkflow": "Jewelers Mutual is Rayan Gems Inc.'s typical partner workflow after desk review, enabling a direct quote/purchase path when eligible.",
+      "guardrail": "The website never issues insurance policies directly, never guarantees underwriting approval, and does not hardcode carrier names in public intake labels."
+    },
+    "advancedTracks": {
+      "disclosureLabel": "Advanced / Multi-Purpose Documentation",
+      "options": [
+        {
+          "value": "rayan_indepth_appraisal",
+          "uiLabel": "Rayan Gems Inc. In-Depth Appraisal",
+          "bestFor": [
+            "Sensitive or high-value pieces",
+            "Signed maison & antique/period jewelry",
+            "Estate & probate filings",
+            "Charitable donation / tax documentation",
+            "Divorce / legal / multi-purpose records"
+          ]
+        },
+        {
+          "value": "both",
+          "uiLabel": "Both — Insurance Company + In-Depth Appraisal",
+          "bestFor": [
+            "Clients needing insurance coverage readiness alongside an independent full narrative USPAP appraisal"
+          ]
+        }
+      ],
+      "confirmationGate": "Requires explicit client confirmation that exact scope, turnaround time, and any potential additional fees are confirmed only after desk review (no fixed online pricing or instant approval)."
+    },
+    "referenceDocuments": {
+      "supportedFlows": [
+        "appraisal",
+        "retail-buy",
+        "trade-buy"
+      ],
+      "acceptedExamples": [
+        "Prior third-party appraisals",
+        "Purchase invoices & receipts",
+        "Estate schedules",
+        "Supporting PDFs & images"
+      ],
+      "provenance": "client_supplied_unverified",
+      "guardrail": "Always treated as unverified client-supplied reference material—never Rayan Gems Inc. verified findings and never a substitute for physical inspection or independent lab grading. Kept strictly distinct from certificate_stated lab OCR and client_reported form entries."
+    }
+  },
   "purityStampQuickRef": [
     {
       "stamp": "999 / 24K / 999.9",

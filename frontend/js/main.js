@@ -331,7 +331,26 @@ function bindIntakeEvents() {
   // Choice cards
   root.querySelectorAll('[data-choice-field]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      setFieldByPath(btn.dataset.choiceField, btn.dataset.choiceValue);
+      const field = btn.dataset.choiceField;
+      const val = btn.dataset.choiceValue;
+      setFieldByPath(field, val);
+      if (field === 'appraisal.deliveryPreference') {
+        if (val === 'insurance_direct_quote') {
+          STATE.appraisal.feeConfirmationAcknowledged = false;
+        } else {
+          STATE.appraisal.showAdvancedDelivery = true;
+        }
+        saveDraft(STATE);
+      }
+      renderWorkspace();
+    });
+  });
+
+  // Expandable Advanced / Multi-Purpose Documentation disclosure (Appraisal)
+  root.querySelectorAll('[data-toggle-advanced-delivery]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      STATE.appraisal.showAdvancedDelivery = !STATE.appraisal.showAdvancedDelivery;
+      saveDraft(STATE);
       renderWorkspace();
     });
   });

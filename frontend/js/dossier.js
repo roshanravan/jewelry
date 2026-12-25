@@ -8,6 +8,16 @@ import { CONCIERGE_CONFIG } from '../config.js';
 import { MODE_META, getWaHeader } from './state.js';
 import { evaluateItemInsights } from './insights.js';
 
+export const APPRAISAL_DELIVERY_LABELS = {
+  insurance_direct_quote: 'Insurance Company (Primary Track)',
+  rayan_indepth_appraisal: 'Rayan Gems Inc. In-Depth Appraisal',
+  both: 'Both — Insurance Company + In-Depth Appraisal',
+};
+
+export function formatDeliveryPreferenceLabel(value) {
+  return APPRAISAL_DELIVERY_LABELS[value] || APPRAISAL_DELIVERY_LABELS.insurance_direct_quote;
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -51,6 +61,11 @@ export function computeCompleteness(state) {
       Boolean(state.appraisal.purpose),
       Boolean(state.appraisal.desiredValue.trim()),
       Boolean(state.appraisal.hasInsurance),
+      ...(
+        ['rayan_indepth_appraisal', 'both'].includes(state.appraisal.deliveryPreference)
+          ? [Boolean(state.appraisal.feeConfirmationAcknowledged)]
+          : []
+      ),
       Boolean(item0.itemType),
       Boolean(item0.condition.trim())
     );
@@ -153,6 +168,25 @@ export function buildDossierPayload(state, data) {
     };
   });
 
+  const isAppraisal = state.mode === 'appraisal';
+  const appraisalDeliveryPreference = isAppraisal
+    ? ['insurance_direct_quote', 'rayan_indepth_appraisal', 'both'].includes(state.appraisal?.deliveryPreference)
+      ? state.appraisal.deliveryPreference
+      : 'insurance_direct_quote'
+    : undefined;
+  const feeConfirmationAcknowledged = isAppraisal
+    ? Boolean(state.appraisal?.feeConfirmationAcknowledged)
+    : undefined;
+
+  const attachments = state.attachments.map((a) => ({
+    filename: a.name,
+    mimeType: a.type,
+    sizeBytes: a.size,
+    documentRole: a.isReferenceDoc ? 'reference_document' : a.documentRole || 'item_photo',
+    provenance: 'client_supplied_unverified',
+  }));
+  const referenceDocsCount = attachments.filter((a) => a.documentRole === 'reference_document').length;
+
   return {
     schema: 'rayan.concierge.case_dossier.v1',
     meta: {
@@ -165,21 +199,31 @@ export function buildDossierPayload(state, data) {
       intakeEntry: state.intakeEntry || state.layout,
       sourceUrl: window.location.href,
     },
+    ...(isAppraisal
+      ? {
+          appraisalDeliveryPreference,
+          feeConfirmationAcknowledged,
+        }
+      : {}),
+    referenceDocsCount,
+    ...(referenceDocsCount > 0 ? { referenceDocProvenance: 'client_supplied_unverified' } : {}),
     client: {
       ...state.client,
       fullName: getDisplayClientName(state),
     },
-    appraisal: state.mode === 'appraisal' ? { ...state.appraisal } : undefined,
+    appraisal: isAppraisal
+      ? {
+          ...state.appraisal,
+          appraisalDeliveryPreference,
+          feeConfirmationAcknowledged,
+        }
+      : undefined,
     commercial: { ...state.commercial },
     items,
-    attachments: state.attachments.map((a) => ({
-      filename: a.name,
-      mimeType: a.type,
-      sizeBytes: a.size,
-    })),
+    attachments,
     generalNotes: state.generalNotes,
     disclaimer:
-      'Client-reported intake dossier only. Final identification, authentication, appraisal, and commercial terms are performed exclusively by Rayan Gems Inc.',
+      'Client-reported intake dossier only. Uploaded prior appraisals, invoices, or supporting files are unverified client-supplied reference documents. Final identification, authentication, appraisal, and commercial terms are performed exclusively by Rayan Gems Inc.',
   };
 }
 
@@ -223,6 +267,15 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
         ? `Other (${payload.appraisal.purposeOther})`
         : payload.appraisal.purpose;
     const appLines = cleanEntries([
+      ['Documentation Track', formatDeliveryPreferenceLabel(payload.appraisalDeliveryPreference)],
+      [
+        'Scope & Fee Gate',
+        ['rayan_indepth_appraisal', 'both'].includes(payload.appraisalDeliveryPreference)
+          ? payload.feeConfirmationAcknowledged
+            ? 'Acknowledged (scope, turnaround & potential additional fees confirmed after desk review)'
+            : 'Pending client confirmation'
+          : '',
+      ],
       ['Function', fn],
       ['Purpose', purp],
       ['Desired Value', payload.appraisal.desiredValue],
@@ -302,8 +355,20 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
 
   if (payload.attachments.length) {
     lines.push(
-      `Attachments (${payload.attachments.length}): ${payload.attachments.map((a) => `${a.filename} (${formatBytes(a.sizeBytes)})`).join(', ')}`
+      `Attachments (${payload.attachments.length}): ${payload.attachments
+        .map(
+          (a) =>
+            `${a.filename} (${formatBytes(a.sizeBytes)}${
+              a.documentRole === 'reference_document' ? ', unverified client-supplied reference doc' : ''
+            })`
+        )
+        .join(', ')}`
     );
+    if (payload.referenceDocsCount > 0) {
+      lines.push(
+        `Reference Documents: ${payload.referenceDocsCount} (${payload.referenceDocProvenance} — not Rayan Gems Inc. verified findings)`
+      );
+    }
     lines.push('');
   }
 
@@ -369,6 +434,15 @@ export function renderDossierCard(containerEl, state, data) {
 
   const appraisalHtml = payload.appraisal
     ? renderKv([
+        ['Track', formatDeliveryPreferenceLabel(payload.appraisalDeliveryPreference)],
+        [
+          'Fee Confirmation',
+          ['rayan_indepth_appraisal', 'both'].includes(payload.appraisalDeliveryPreference)
+            ? payload.feeConfirmationAcknowledged
+              ? 'Confirmed (post-review scope & fees)'
+              : 'Confirmation required'
+            : '',
+        ],
         [
           'Function',
           payload.appraisal.function === 'Other' && payload.appraisal.functionOther
@@ -447,10 +521,17 @@ export function renderDossierCard(containerEl, state, data) {
 
   const attachmentsHtml = payload.attachments.length
     ? `<div class="dossier-section">
-        <h4>Attachments (${payload.attachments.length})</h4>
+        <h4>Attachments (${payload.attachments.length}${
+          payload.referenceDocsCount ? ` · ${payload.referenceDocsCount} Unverified Ref Doc${payload.referenceDocsCount === 1 ? '' : 's'}` : ''
+        })</h4>
         <dl class="dossier-kv">
           ${payload.attachments
-            .map((a, i) => `<dt>File ${i + 1}</dt><dd>${escapeHtml(a.filename)} (${formatBytes(a.sizeBytes)})</dd>`)
+            .map(
+              (a, i) =>
+                `<dt>File ${i + 1}</dt><dd>${escapeHtml(a.filename)} (${formatBytes(a.sizeBytes)})${
+                  a.documentRole === 'reference_document' ? ' · <em>client-supplied unverified</em>' : ''
+                }</dd>`
+            )
             .join('')}
         </dl>
       </div>`

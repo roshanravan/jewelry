@@ -63,8 +63,24 @@ async function optimizeFileIfImage(file) {
   }
 }
 
-export function renderUploaderHtml(state, { label = 'Photos, Hallmarks & Lab Reports' } = {}) {
+function looksLikeReferenceDocument(file) {
+  if (!file) return false;
+  if (file.type === 'application/pdf') return true;
+  const lower = String(file.name || '').toLowerCase();
+  return /\.(pdf)$/.test(lower) || /(appraisal|invoice|receipt|schedule|estate|probate|policy|statement|report|cert|gia|agl|grs|ssef|gubelin|bill)/i.test(lower);
+}
+
+export function renderUploaderHtml(
+  state,
+  {
+    label = 'Photos, Hallmarks & Lab Reports',
+    referenceDocsSupported = false,
+    defaultReferenceDoc = false,
+    referenceNotice = '',
+  } = {}
+) {
   const totalBytes = state.attachments.reduce((acc, a) => acc + a.size, 0);
+  const refCount = state.attachments.filter((a) => a.isReferenceDoc).length;
 
   return `
     <div class="field span-2">
@@ -72,6 +88,18 @@ export function renderUploaderHtml(state, { label = 'Photos, Hallmarks & Lab Rep
         <label>${escapeHtml(label)}</label>
         <span class="field-hint">Up to ${maxFiles} files · JPG, PNG, WEBP, PDF · Max 25 MB total</span>
       </div>
+
+      ${
+        referenceDocsSupported
+          ? `<div class="ref-doc-notice" role="note">
+              <strong>Client-Supplied Reference Documents (Unverified):</strong>
+              <span>${escapeHtml(
+                referenceNotice ||
+                  'You may upload prior third-party appraisals, purchase invoices, estate schedules, or supporting PDFs/images. All uploaded paperwork is logged strictly as unverified client-supplied reference material—never as Rayan Gems Inc. verified findings.'
+              )}</span>
+            </div>`
+          : ''
+      }
 
       <div class="photo-coach" aria-label="Daylight Photo Capture Guide">
         <div class="photo-tip">
@@ -86,15 +114,23 @@ export function renderUploaderHtml(state, { label = 'Photos, Hallmarks & Lab Rep
         </div>
         <div class="photo-tip">
           <span class="photo-tip-num">03 · PROVENANCE</span>
-          <strong>Hallmarks &amp; Full Report</strong>
-          <p>Snap a crisp close-up of inside stamps/signatures plus the full GIA/AGL/Swiss certificate.</p>
+          <strong>Hallmarks &amp; Prior Docs</strong>
+          <p>Snap inside stamps/signatures or attach prior appraisals, invoices, or lab certificates as PDF/images.</p>
         </div>
       </div>
 
-      <div class="dropzone" id="fileDropzone" tabindex="0" role="button" aria-label="Upload photos or lab reports">
-        <div class="dropzone-title">Drag &amp; drop photos or PDF reports here, or tap to browse</div>
+      <div
+        class="dropzone"
+        id="fileDropzone"
+        data-ref-supported="${referenceDocsSupported ? '1' : '0'}"
+        data-default-ref="${defaultReferenceDoc ? '1' : '0'}"
+        tabindex="0"
+        role="button"
+        aria-label="Upload photos or reference documents"
+      >
+        <div class="dropzone-title">Drag &amp; drop photos, prior appraisals, invoices, or PDFs here, or tap to browse</div>
         <div class="dropzone-sub">
-          Large mobile photos are automatically optimized on your device for fast delivery. Files are never stored publicly.
+          Large mobile photos are automatically optimized on your device. Files are never stored publicly.
         </div>
         <input
           type="file"
@@ -106,7 +142,9 @@ export function renderUploaderHtml(state, { label = 'Photos, Hallmarks & Lab Rep
       </div>
 
       <div class="upload-meter">
-        <span>${state.attachments.length} / ${maxFiles} files attached</span>
+        <span>${state.attachments.length} / ${maxFiles} files attached${
+          referenceDocsSupported && refCount ? ` · ${refCount} unverified reference doc${refCount === 1 ? '' : 's'}` : ''
+        }</span>
         <span>${formatBytes(totalBytes)} / 25 MB</span>
       </div>
 
@@ -128,11 +166,27 @@ export function renderUploaderHtml(state, { label = 'Photos, Hallmarks & Lab Rep
                           <div class="file-size">
                             ${formatBytes(att.size)}${
                               att.optimized ? ` · optimized from ${formatBytes(att.originalSize)}` : ''
+                            }${
+                              att.isReferenceDoc ? ' · client_supplied_unverified reference doc' : ''
                             }
                           </div>
                         </div>
                       </div>
-                      <button type="button" class="btn btn-ghost btn-sm" data-remove-file="${idx}" aria-label="Remove file">Remove</button>
+                      <div class="file-row-actions">
+                        ${
+                          referenceDocsSupported
+                            ? `<button
+                                type="button"
+                                class="btn btn-sm ${att.isReferenceDoc ? 'btn-outline-gold' : 'btn-ghost'}"
+                                data-toggle-ref-doc="${idx}"
+                                title="Toggle whether this file is a prior appraisal, invoice, estate schedule, or supporting reference document"
+                              >
+                                ${att.isReferenceDoc ? '✓ Reference Doc (Unverified)' : 'Mark as Reference Doc'}
+                              </button>`
+                            : ''
+                        }
+                        <button type="button" class="btn btn-ghost btn-sm" data-remove-file="${idx}" aria-label="Remove file">Remove</button>
+                      </div>
                     </li>
                   `
                 )
@@ -148,6 +202,9 @@ export function bindUploaderEvents(rootEl, state, { onChange, onNotify }) {
   const dropzone = rootEl.querySelector('#fileDropzone');
   const fileInput = rootEl.querySelector('#fileInputHidden');
   if (!dropzone || !fileInput) return;
+
+  const refSupported = dropzone.dataset.refSupported === '1';
+  const defaultRefDoc = dropzone.dataset.defaultRef === '1';
 
   async function handleFiles(fileList) {
     const incoming = Array.from(fileList || []);
@@ -171,6 +228,7 @@ export function bindUploaderEvents(rootEl, state, { onChange, onNotify }) {
       }
 
       const previewUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
+      const isReferenceDoc = refSupported && (defaultRefDoc || looksLikeReferenceDocument(file));
       state.attachments.push({
         file,
         name: file.name,
@@ -179,6 +237,9 @@ export function bindUploaderEvents(rootEl, state, { onChange, onNotify }) {
         originalSize,
         optimized,
         previewUrl,
+        isReferenceDoc,
+        documentRole: isReferenceDoc ? 'reference_document' : 'item_photo',
+        provenance: 'client_supplied_unverified',
       });
     }
     onChange();
@@ -209,6 +270,18 @@ export function bindUploaderEvents(rootEl, state, { onChange, onNotify }) {
     });
   });
   dropzone.addEventListener('drop', (e) => handleFiles(e.dataTransfer?.files));
+
+  rootEl.querySelectorAll('[data-toggle-ref-doc]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.toggleRefDoc);
+      const att = state.attachments[idx];
+      if (!att) return;
+      att.isReferenceDoc = !att.isReferenceDoc;
+      att.documentRole = att.isReferenceDoc ? 'reference_document' : 'item_photo';
+      att.provenance = 'client_supplied_unverified';
+      onChange();
+    });
+  });
 
   rootEl.querySelectorAll('[data-remove-file]').forEach((btn) => {
     btn.addEventListener('click', () => {

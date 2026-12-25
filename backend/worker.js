@@ -1138,12 +1138,28 @@ async function handleChat(request, env, origin, clientIp) {
 
 /* ---------- Luxury HTML Email Builder & Resend Relay (/api/submit) ---------- */
 
+const VALID_APPRAISAL_DELIVERY_PREFS = new Set([
+  'insurance_direct_quote',
+  'rayan_indepth_appraisal',
+  'both',
+]);
+
+const APPRAISAL_DELIVERY_LABELS = {
+  insurance_direct_quote: 'Insurance Company (Primary Track)',
+  rayan_indepth_appraisal: 'Rayan Gems Inc. In-Depth Appraisal',
+  both: 'Both — Insurance Company + In-Depth Appraisal',
+};
+
 function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
   const meta = dossier?.meta || {};
   const client = dossier?.client || {};
   const appraisal = dossier?.appraisal || null;
   const commercial = dossier?.commercial || {};
   const items = Array.isArray(dossier?.items) ? dossier.items : [];
+  const deliveryPref = dossier?.appraisalDeliveryPreference || appraisal?.appraisalDeliveryPreference || appraisal?.deliveryPreference;
+  const feeConfirmed = Boolean(dossier?.feeConfirmationAcknowledged ?? appraisal?.feeConfirmationAcknowledged);
+  const refDocsCount = Number(dossier?.referenceDocsCount || 0);
+  const refDocProv = dossier?.referenceDocProvenance || (refDocsCount > 0 ? 'client_supplied_unverified' : '');
 
   const renderRows = (pairs) => {
     const valid = pairs.filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '');
@@ -1177,6 +1193,18 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
   const appraisalBlock = appraisal
     ? `<h3 style="margin:20px 0 8px; color:#8f6f36; font-size:12px; letter-spacing:1.4px; text-transform:uppercase;">Appraisal Mandate</h3>` +
       renderRows([
+        [
+          'Documentation Track',
+          APPRAISAL_DELIVERY_LABELS[deliveryPref] || APPRAISAL_DELIVERY_LABELS.insurance_direct_quote,
+        ],
+        [
+          'Scope & Fee Confirmation',
+          ['rayan_indepth_appraisal', 'both'].includes(deliveryPref)
+            ? feeConfirmed
+              ? 'Acknowledged (scope, turnaround & potential additional fees confirmed after desk review)'
+              : 'Not acknowledged'
+            : '',
+        ],
         ['Function', appraisal.function === 'Other' ? `Other: ${appraisal.functionOther}` : appraisal.function],
         ['Purpose', appraisal.purpose === 'Other' ? `Other: ${appraisal.purposeOther}` : appraisal.purpose],
         ['Desired Value', appraisal.desiredValue],
@@ -1235,9 +1263,25 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
     .join('');
 
   const attachBlock = attachmentSummaries.length
-    ? `<h3 style="margin:20px 0 8px; color:#8f6f36; font-size:12px; letter-spacing:1.4px; text-transform:uppercase;">Attached Files (${attachmentSummaries.length})</h3>
+    ? `<h3 style="margin:20px 0 8px; color:#8f6f36; font-size:12px; letter-spacing:1.4px; text-transform:uppercase;">Attached Files (${attachmentSummaries.length}${
+        refDocsCount > 0 ? ` · ${refDocsCount} Unverified Reference Doc${refDocsCount === 1 ? '' : 's'}` : ''
+      })</h3>
+       ${
+         refDocsCount > 0
+           ? `<div style="margin:0 0 10px; padding:8px 10px; background:#fff8eb; border:1px solid #e6d2aa; border-left:3px solid #8f6f36; font-size:12px; color:#4f4330;">
+                <strong>Provenance (${escapeHtml(refDocProv)}):</strong> Uploaded prior appraisals, invoices, estate schedules, or supporting files are unverified client-supplied reference documents—never Rayan Gems Inc. verified findings.
+              </div>`
+           : ''
+       }
        <ul style="margin:0 0 16px; padding-left:18px; font-size:13px; color:#333;">
-         ${attachmentSummaries.map((a) => `<li>${escapeHtml(a.filename)} (${escapeHtml(a.mimeType)}, ${(a.sizeBytes / 1024).toFixed(1)} KB)</li>`).join('')}
+         ${attachmentSummaries
+           .map(
+             (a) =>
+               `<li>${escapeHtml(a.filename)} (${escapeHtml(a.mimeType)}, ${(a.sizeBytes / 1024).toFixed(1)} KB${
+                 a.documentRole === 'reference_document' ? ' · <em>client_supplied_unverified reference doc</em>' : ''
+               })</li>`
+           )
+           .join('')}
        </ul>`
     : '';
 
@@ -1320,6 +1364,42 @@ async function handleSubmit(request, env, origin, clientIp) {
   const waHeader = String(dossier?.meta?.waHeader || `[RG-WEB | INQUIRY | ID: ${caseId}]`).slice(0, 90);
   const title = String(dossier?.meta?.title || 'Jewelry Concierge Inquiry').slice(0, 100);
   const clientEmail = String(dossier?.client?.email || '').trim();
+  const mode = String(dossier?.meta?.mode || '').trim().toLowerCase();
+
+  // Enforce canonical Appraisal delivery preference & mandatory confirmation gate
+  if (mode === 'appraisal' || dossier?.appraisal) {
+    const rawPref =
+      dossier?.appraisalDeliveryPreference ||
+      dossier?.appraisal?.appraisalDeliveryPreference ||
+      dossier?.appraisal?.deliveryPreference ||
+      'insurance_direct_quote';
+    const canonicalPref = VALID_APPRAISAL_DELIVERY_PREFS.has(rawPref)
+      ? rawPref
+      : 'insurance_direct_quote';
+    const feeConfirmed = Boolean(
+      dossier?.feeConfirmationAcknowledged ?? dossier?.appraisal?.feeConfirmationAcknowledged
+    );
+    if (['rayan_indepth_appraisal', 'both'].includes(canonicalPref) && !feeConfirmed) {
+      return jsonResponse(
+        {
+          ok: false,
+          code: 'FEE_CONFIRMATION_REQUIRED',
+          error:
+            'Confirmation of desk-reviewed scope, turnaround, and potential additional fees is required for In-Depth Appraisal or Both.',
+        },
+        400,
+        origin,
+        env
+      );
+    }
+    dossier.appraisalDeliveryPreference = canonicalPref;
+    dossier.feeConfirmationAcknowledged = feeConfirmed;
+    if (dossier.appraisal && typeof dossier.appraisal === 'object') {
+      dossier.appraisal.deliveryPreference = canonicalPref;
+      dossier.appraisal.appraisalDeliveryPreference = canonicalPref;
+      dossier.appraisal.feeConfirmationAcknowledged = feeConfirmed;
+    }
+  }
 
   // Validate and encode client file attachments
   const rawFiles = formData
@@ -1329,9 +1409,11 @@ async function handleSubmit(request, env, origin, clientIp) {
     return jsonResponse({ ok: false, error: `Maximum of ${MAX_FILES} attachments allowed.` }, 400, origin, env);
   }
 
+  const declaredAttachments = Array.isArray(dossier?.attachments) ? dossier.attachments : [];
   let totalBytes = 0;
   const resendAttachments = [];
   const attachmentSummaries = [];
+  const normalizedDossierAttachments = [];
 
   for (let i = 0; i < rawFiles.length; i++) {
     const f = rawFiles[i];
@@ -1358,6 +1440,14 @@ async function handleSubmit(request, env, origin, clientIp) {
     }
 
     const safeName = sanitizeFilename(f.name, i + 1);
+    const declared = declaredAttachments[i] || declaredAttachments.find((a) => a?.filename === f.name);
+    const isRefDoc =
+      declared?.documentRole === 'reference_document' ||
+      detectedMime === 'application/pdf' ||
+      mode === 'retail-buy' ||
+      mode === 'trade-buy';
+    const documentRole = isRefDoc ? 'reference_document' : 'item_photo';
+
     resendAttachments.push({
       filename: safeName,
       content: uint8ToBase64(bytes),
@@ -1367,7 +1457,27 @@ async function handleSubmit(request, env, origin, clientIp) {
       filename: safeName,
       mimeType: detectedMime,
       sizeBytes: bytes.length,
+      documentRole,
+      provenance: 'client_supplied_unverified',
     });
+    normalizedDossierAttachments.push({
+      filename: safeName,
+      mimeType: detectedMime,
+      sizeBytes: bytes.length,
+      documentRole,
+      provenance: 'client_supplied_unverified',
+    });
+  }
+
+  const referenceDocsCount = normalizedDossierAttachments.filter(
+    (a) => a.documentRole === 'reference_document'
+  ).length;
+  dossier.attachments = normalizedDossierAttachments;
+  dossier.referenceDocsCount = referenceDocsCount;
+  if (referenceDocsCount > 0) {
+    dossier.referenceDocProvenance = 'client_supplied_unverified';
+  } else {
+    delete dossier.referenceDocProvenance;
   }
 
   // Milestone v2.1: Always attach canonical MineralAtlas-aligned dossier_${caseId}.json

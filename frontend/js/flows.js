@@ -411,7 +411,41 @@ function renderRetailBuyStep(stepId, state, data) {
 
   if (stepId === 'category') {
     return `
-      <h2 class="step-heading">What are you looking to acquire?</h2>
+      <div class="seller-advisory-banner" role="region" aria-label="Advisory-First Private Acquisition">
+        <div class="seller-advisory-kicker">Private Buyer &amp; Sourcing Desk · Est. 2006 · 50 W 47th St, #1101 · DDC &amp; WFDB</div>
+        <h2 class="seller-advisory-title">Acquire With Advisory, <em>Not Marketplace Guesswork.</em></h2>
+        <p class="seller-advisory-body">
+          Rayan Gems Inc. sources directly inside the New York Diamond District and across vetted international sightholders,
+          collectors, and estate vaults—screening independent lab reports, treatment disclosures, signed hallmarks, and period
+          provenance before any stone or jewel is presented to you.
+        </p>
+        <div class="seller-advisory-paths" aria-label="Buyer advisory pillars">
+          <span>Vetted Lab Sourcing</span>
+          <span>Provenance &amp; Hallmark Context</span>
+          <span>Confidential Matching</span>
+        </div>
+        <div class="seller-compare-grid" role="region" aria-label="Advisory Sourcing vs. Unvetted Listings">
+          <div class="seller-compare-col is-muted">
+            <div class="seller-compare-label">Unvetted Feeds &amp; Retail Markups</div>
+            <ul>
+              <li>Opaque treatment history, ambiguous trade color names, and recycled public listings.</li>
+              <li>Little guidance on mounted grading limits, hallmark authenticity, or long-term collectibility.</li>
+            </ul>
+          </div>
+          <div class="seller-compare-col is-advisory">
+            <div class="seller-compare-label">Rayan Gems Inc. · Buyer's Advisor</div>
+            <ul>
+              <li>Curates vetted GIA/AGL/GRS/SSEF/Gübelin candidates and signed vintage pieces to your exact brief.</li>
+              <li>Provides candid gemological, hallmark, and provenance context—plus confidential off-market access.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="seller-advisory-note">
+          Availability, curation options, and pricing are confirmed personally after desk review—no instant online holds, photo-only authentication, or binding quotes.
+        </p>
+      </div>
+
+      <h3 class="step-subheading">What Are You Looking to Acquire?</h3>
       <p class="step-subcopy">Select a primary category. We will tailor the next questions to the exact gemological criteria that matter most.</p>
       ${renderChoiceCards('item.category', RETAIL_CATEGORIES, item.category)}
     `;
@@ -633,8 +667,8 @@ function renderRetailBuyStep(stepId, state, data) {
 
   if (stepId === 'media') {
     return `
-      <h2 class="step-heading">Inspiration &amp; Personal Notes</h2>
-      <p class="step-subcopy">Attach reference images, sketches, or paste links to styles you admire—completely optional.</p>
+      <h2 class="step-heading">Inspiration, Prior Appraisals &amp; Reference Docs</h2>
+      <p class="step-subcopy">Attach inspiration photos, prior third-party appraisals, invoices, estate schedules, or supporting PDFs/images—completely optional.</p>
       <div class="form-grid">
         <div class="field span-2">
           <label>Reference Links (Optional)</label>
@@ -644,7 +678,11 @@ function renderRetailBuyStep(stepId, state, data) {
           <label>Notes for Rayan Gems</label>
           <textarea class="textarea" data-bind="item.notes" placeholder="Any must-haves, ring size, wearability needs, or questions…">${escapeHtml(item.notes)}</textarea>
         </div>
-        ${renderUploaderHtml(state, { label: 'Inspiration Photos (Optional)' })}
+        ${renderUploaderHtml(state, {
+          label: 'Inspiration Photos, Prior Appraisals, Invoices & Supporting Docs (Optional)',
+          referenceDocsSupported: true,
+          defaultReferenceDoc: true,
+        })}
       </div>
       ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
     `;
@@ -687,11 +725,47 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
 
   if (stepId === 'submission') {
     return `
-      <h2 class="step-heading">${isEstate ? 'Inherited &amp; Estate Collection Scope' : 'What Are You Considering Selling or Consigning?'}</h2>
+      <div class="seller-advisory-banner" role="region" aria-label="Advisory-First Selling Approach">
+        <div class="seller-advisory-kicker">Private Seller &amp; Estate Desk · Est. 2006 · DDC &amp; WFDB</div>
+        <h2 class="seller-advisory-title">Sell With Advisory, <em>Not Guesswork.</em></h2>
+        <p class="seller-advisory-body">
+          ${
+            isEstate
+              ? 'Navigating an inherited or estate collection calls for calm, impartial counsel. As your private Diamond District advisor, Rayan Gems Inc. draws on direct relationships across thousands of vetted collectors, dealers, and international buyers to help executors, families, and counsel pursue the most competitive outcome—via outright purchase, consignment, or confidential placement.'
+              : 'Rayan Gems Inc. works as your private Diamond District advisor rather than a transactional buyer. Drawing on direct relationships across thousands of vetted collectors, dealers, and international buyers, we help evaluate outright purchase, private consignment, or confidential placement to pursue the most competitive outcome for each piece.'
+          }
+        </p>
+        <div class="seller-advisory-paths" aria-label="Advisory exit channels">
+          <span>Outright Purchase</span>
+          <span>Private Consignment</span>
+          <span>Confidential Placement</span>
+        </div>
+        <div class="seller-compare-grid" role="region" aria-label="Advisory vs. Street Melt and Cash Counters">
+          <div class="seller-compare-col is-muted">
+            <div class="seller-compare-label">Street Melt &amp; Cash Counters</div>
+            <ul>
+              <li>Often price fine, antique, or signed jewelry near scrap metal weight or a single hurried bid.</li>
+              <li>Rarely weigh lab certification, period craftsmanship, or collector demand for rare stones.</li>
+            </ul>
+          </div>
+          <div class="seller-compare-col is-advisory">
+            <div class="seller-compare-label">Rayan Gems Inc. · Seller's Advisor</div>
+            <ul>
+              <li>Evaluates gemological merit, lab status, signed attribution, and provenance before advising a route.</li>
+              <li>Draws on direct reach across thousands of vetted collectors, dealers, and global buyers for outright purchase, consignment, or confidential placement.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="seller-advisory-note">
+          All recommendations and final offers follow physical gemological examination and desk review—never automated online quotes or guaranteed payouts.
+        </p>
+      </div>
+
+      <h3 class="step-subheading">${isEstate ? 'Select Your Estate Collection Scope' : 'Select Your Submission Scope'}</h3>
       <p class="step-subcopy">${
         isEstate
-          ? 'We work discreetly with families, executors, and estate attorneys to organize, triage, and advise on inherited collections without pressure.'
-          : 'Whether a single signed jewel or a family collection, we outline objective paths: private sale, consignment, re-certification, or auction placement.'
+          ? 'Group a single heirloom or an entire multi-piece estate schedule under one confidential Case ID—with zero obligation or rush.'
+          : 'Tell us whether you are presenting one piece, several items, or a family estate so we can structure your dossier cleanly.'
       }</p>
       ${renderChoiceCards(
         'commercial.submissionType',
@@ -781,18 +855,18 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
 
   if (stepId === 'goal') {
     return `
-      <h2 class="step-heading">Selling Goal &amp; Timeframe</h2>
-      <p class="step-subcopy">Tell us what outcome matters most so we can recommend the cleanest commercial path.</p>
+      <h2 class="step-heading">Advisory Strategy &amp; Timeframe</h2>
+      <p class="step-subcopy">Tell us what outcome matters most. Rayan Gems Inc. weighs outright purchase, consignment, confidential placement, and pre-sale certification across our vetted global buyer network.</p>
       <div class="form-grid">
         <div class="field span-2">
           <label>Primary Objective</label>
           ${renderChoiceCards(
             'commercial.sellingGoal',
             [
-              { value: 'Best overall value (open to auction / consignment)', sub: 'Maximize net realization over a thoughtful horizon' },
-              { value: 'Fast direct sale', sub: 'Clean, discreet, immediate liquidity' },
-              { value: 'Unsure — need expert strategy', sub: 'Compare direct, private placement, and auction options' },
-              { value: 'Second opinion only', sub: 'Objective review before deciding next steps' },
+              { value: 'Best overall value (open to auction / consignment)', sub: 'Pursue competitive realization via consignment, placement, or auction' },
+              { value: 'Fast direct sale', sub: 'Clean, discreet outright purchase after physical examination' },
+              { value: 'Unsure — need expert strategy', sub: 'Compare outright purchase, consignment, and confidential placement' },
+              { value: 'Second opinion only', sub: 'Objective gemological & market counsel before deciding next steps' },
             ],
             state.commercial.sellingGoal
           )}
@@ -940,11 +1014,27 @@ function renderDealerContactFields(state) {
   `;
 }
 
+function renderTradeBuyAdvisoryStrip() {
+  return `
+    <div class="trade-advisory-strip" role="region" aria-label="47th Street Trade Sourcing Advisory">
+      <div class="trade-advisory-head">
+        <span class="seller-advisory-kicker" style="margin-bottom:0;">47th St B2B Sourcing Desk · Est. 2006 · 50 West 47th Street, #1101 · DDC &amp; WFDB</span>
+      </div>
+      <p class="trade-advisory-copy">
+        <strong>Vetted Diamond District Sourcing &amp; Confidential Matching:</strong> Direct access to vetted natural &amp; fancy colored
+        diamonds, fine colored stones, and signed estate goods with clear lab, treatment, and hallmark/provenance context.
+        <em>No binding online Rap % offers, automated memo holds, or photo-only grading—all commercial terms and memo approvals are confirmed bilaterally after physical inspection.</em>
+      </p>
+    </div>
+  `;
+}
+
 function renderTradeRapidSheet(state, data, ocrEnabled = false) {
   const isBuy = state.mode === 'trade-buy';
   return `
     <h2 class="step-heading">${isBuy ? '47th St Rapid RFQ &amp; Memo Sheet' : '47th St Rapid Trade Offer Sheet'}</h2>
     <p class="step-subcopy">Single-screen B2B desk entry. Paste a raw RapNet / WhatsApp spec or fill structured fields directly.</p>
+    ${isBuy ? renderTradeBuyAdvisoryStrip() : ''}
 
     <div class="rapid-section">
       <h3 class="rapid-section-title">1 · Quick Spec Paste (Optional) &amp; ${isBuy ? 'Request' : 'Offer'} Type</h3>
@@ -1002,6 +1092,11 @@ function renderTradeRapidSheet(state, data, ocrEnabled = false) {
                   ${renderSelectOptions(['NYC 47th St Counter Pickup', 'Armored (Malca-Amit / Ferrari / Brinks)', 'FedEx Insured Priority', 'TBD'], state.commercial.logistics, 'Select logistics…')}
                 </select>
               </div>
+              ${renderUploaderHtml(state, {
+                label: 'Prior Appraisals, Invoices, Spec Sheets & Supporting Docs (Optional)',
+                referenceDocsSupported: true,
+                defaultReferenceDoc: true,
+              })}
             `
             : `
               <div class="field">
@@ -1042,6 +1137,7 @@ function renderTradeBuyStep(stepId, state, data, ocrEnabled = false) {
 
   if (stepId === 'request') {
     return `
+      ${renderTradeBuyAdvisoryStrip()}
       <h2 class="step-heading">Trade Inquiry Type</h2>
       <p class="step-subcopy">Select your B2B workflow. You can switch to the single-page <strong>47th St Rapid Sheet</strong> anytime above.</p>
       ${renderChoiceCards(
@@ -1084,6 +1180,11 @@ function renderTradeBuyStep(stepId, state, data, ocrEnabled = false) {
             { compact: true }
           )}
         </div>
+        ${renderUploaderHtml(state, {
+          label: 'Prior Appraisals, Invoices, Spec Sheets & Supporting Docs (Optional)',
+          referenceDocsSupported: true,
+          defaultReferenceDoc: true,
+        })}
       </div>
     `;
   }
@@ -1204,10 +1305,98 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
 
   if (stepId === 'mandate') {
     const pairing = evaluateAppraisalInsight(state.appraisal, data);
+    const deliveryPref = state.appraisal.deliveryPreference || 'insurance_direct_quote';
+    const isAdvancedTrack =
+      deliveryPref === 'rayan_indepth_appraisal' || deliveryPref === 'both';
+    const showAdvanced = Boolean(state.appraisal.showAdvancedDelivery || isAdvancedTrack);
     return `
       <h2 class="step-heading">Appraisal Function &amp; Purpose</h2>
-      <p class="step-subcopy">Selecting the intended use ensures the valuation methodology aligns with insurance, IRS, legal, or commercial requirements.</p>
+      <p class="step-subcopy">Selecting the intended use and documentation track ensures our desk prepares the right workflow before physical review.</p>
       <div class="form-grid">
+        <div class="field span-2">
+          <label>Documentation Track <span class="req-star">*</span></label>
+          <div class="delivery-primary-wrap">
+            <button
+              type="button"
+              class="choice-card delivery-primary-card ${deliveryPref === 'insurance_direct_quote' ? 'is-selected' : ''}"
+              data-choice-field="appraisal.deliveryPreference"
+              data-choice-value="insurance_direct_quote"
+            >
+              <span class="delivery-card-head">
+                <span class="choice-card-title">Insurance Company</span>
+                <span class="delivery-default-pill">Primary / Default</span>
+              </span>
+              <span class="choice-card-sub">
+                Streamlined documentation track for standard insurance-quote &amp; coverage requests reviewed by Rayan Gems Inc.
+              </span>
+            </button>
+          </div>
+
+          <div class="advanced-delivery-box ${showAdvanced ? 'is-open' : ''}">
+            <button
+              type="button"
+              class="advanced-delivery-toggle"
+              data-toggle-advanced-delivery="1"
+              aria-expanded="${showAdvanced ? 'true' : 'false'}"
+            >
+              <span>
+                <strong>Advanced / Multi-Purpose Documentation</strong>
+                <small>High-value, signed, antique, estate, probate, charitable/tax, legal, or dual-delivery files</small>
+              </span>
+              <span class="advanced-delivery-chevron" aria-hidden="true">${showAdvanced ? '▾' : '▸'}</span>
+            </button>
+
+            ${
+              showAdvanced
+                ? `<div class="advanced-delivery-body">
+                    ${renderChoiceCards(
+                      'appraisal.deliveryPreference',
+                      [
+                        {
+                          value: 'rayan_indepth_appraisal',
+                          label: 'Rayan Gems Inc. In-Depth Appraisal',
+                          sub: 'Comprehensive independent USPAP narrative report for estate, probate, legal, charitable/tax, or important signed/antique pieces.',
+                        },
+                        {
+                          value: 'both',
+                          label: 'Both — Insurance Company + In-Depth Appraisal',
+                          sub: 'Dual documentation track pairing Insurance Company readiness with a full Rayan Gems Inc. In-Depth Appraisal.',
+                        },
+                      ],
+                      deliveryPref
+                    )}
+                    <p class="field-hint" style="margin-top:0.55rem;">
+                      Standard insurance coverage only? Select <strong>Insurance Company</strong> above to return to the primary track.
+                    </p>
+                  </div>`
+                : ''
+            }
+          </div>
+
+          ${
+            isAdvancedTrack
+              ? `<label class="checkbox-row fee-gate-row ${state.appraisal.feeConfirmationAcknowledged ? 'is-checked' : ''}" style="margin-top:0.75rem;">
+                  <input
+                    type="checkbox"
+                    data-bind-check="appraisal.feeConfirmationAcknowledged"
+                    ${state.appraisal.feeConfirmationAcknowledged ? 'checked' : ''}
+                    required
+                  />
+                  <span>
+                    <strong>Confirmation Required — Scope, Turnaround &amp; Potential Additional Fees <span class="req-star">*</span></strong>
+                    <small>
+                      I confirm my request for ${
+                        deliveryPref === 'both'
+                          ? 'Both (Insurance Company + Rayan Gems Inc. In-Depth Appraisal)'
+                          : 'Rayan Gems Inc. In-Depth Appraisal'
+                      } and understand that exact scope, turnaround, and any potential additional appraisal fees are confirmed only after desk review by Rayan Gems Inc. (no fixed online pricing or instant approval).
+                    </small>
+                  </span>
+                </label>`
+              : ''
+          }
+        </div>
+
         <div class="field span-2">
           <label>Function of Appraisal <span class="req-star">*</span></label>
           ${renderChoiceCards('appraisal.function', APPRAISAL_FUNCTIONS, state.appraisal.function, { compact: true })}
@@ -1272,7 +1461,7 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
           state.appraisal.hasInsurance === 'Yes'
             ? `<div class="field span-2">
                 <label>Insurance Policy Number (and Carrier, if handy)</label>
-                <input type="text" class="input" data-bind="appraisal.policyNumber" value="${escapeHtml(state.appraisal.policyNumber)}" placeholder="e.g., Chubb #12345678 or Jewelers Mutual…" />
+                <input type="text" class="input" data-bind="appraisal.policyNumber" value="${escapeHtml(state.appraisal.policyNumber)}" placeholder="e.g., Carrier name & policy number (optional)" />
               </div>`
             : ''
         }
@@ -1380,10 +1569,14 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
 
   // Step 4: Photos, Prior Appraisals & Dispatch
   return `
-    <h2 class="step-heading">Photos, Prior Paperwork &amp; Dispatch</h2>
-    <p class="step-subcopy">Attach daylight photos, receipts, lab certificates, or prior appraisals, then submit your formal take-in dossier.</p>
+    <h2 class="step-heading">Photos, Prior Appraisals &amp; Dispatch</h2>
+    <p class="step-subcopy">Attach daylight photos, prior third-party appraisals, purchase invoices, estate schedules, or lab certificates, then submit your formal take-in dossier.</p>
     <div class="form-grid">
-      ${renderUploaderHtml(state, { label: 'Item Photos, Receipts & Prior Appraisals (Optional)' })}
+      ${renderUploaderHtml(state, {
+        label: 'Item Photos, Prior Appraisals, Invoices & Supporting Docs (Optional)',
+        referenceDocsSupported: true,
+        defaultReferenceDoc: false,
+      })}
     </div>
     ${renderDispatchPanel(state, { submitLabel: 'Submit Appraisal Take-In Dossier' })}
   `;
@@ -1476,6 +1669,14 @@ export function validateState(state, { fullSubmit = false } = {}) {
       }
       if (!state.appraisal.desiredValue.trim()) errors.push('Please enter a Desired Value or note "Unsure — determine".');
       if (!state.appraisal.hasInsurance) errors.push('Please indicate whether you have an Insurance Company.');
+      if (
+        ['rayan_indepth_appraisal', 'both'].includes(state.appraisal.deliveryPreference) &&
+        !state.appraisal.feeConfirmationAcknowledged
+      ) {
+        errors.push(
+          'Please confirm that scope, turnaround, and any potential additional fees for In-Depth Appraisal are confirmed after desk review.'
+        );
+      }
     }
     if (checkStep('items')) {
       state.items.forEach((it, idx) => {
