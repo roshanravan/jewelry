@@ -830,13 +830,48 @@ function openMode(mode, { pushHistory = true } = {}) {
 
 /* ---------- Bootstrap ---------- */
 async function loadJsonModules() {
-  const [gemstones, labs, disclosures, caseSchema] = await Promise.all([
+  const safeFetchJson = (url, fallback) =>
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : fallback))
+      .catch(() => fallback);
+
+  const [
+    gemstones,
+    labs,
+    disclosures,
+    caseSchema,
+    signedHouses,
+    watchBrands,
+    watchTaxonomy,
+    plaqueTags,
+  ] = await Promise.all([
     fetch('./data/gemstones.json').then((r) => r.json()),
     fetch('./data/labs.json').then((r) => r.json()),
     fetch('./data/disclosures.json').then((r) => r.json()),
     fetch('./data/case_schema.json').then((r) => r.json()),
+    safeFetchJson('./shared-gem-brain/signed-houses.json', {
+      houses: [],
+      attribution_statuses: [],
+      notable_retailers_double_signed: [],
+    }),
+    safeFetchJson('./shared-gem-brain/watch-brands.json', {
+      brands: [],
+      double_signed_watch_retailers: [],
+      notable_casemakers_and_bracelets: [],
+    }),
+    safeFetchJson('./shared-gem-brain/watch-taxonomy.json', {}),
+    safeFetchJson('./shared-gem-brain/plaque-tags.json', {}),
   ]);
-  return { gemstones, labs, disclosures, caseSchema };
+  return {
+    gemstones,
+    labs,
+    disclosures,
+    caseSchema,
+    signedHouses,
+    watchBrands,
+    watchTaxonomy,
+    plaqueTags,
+  };
 }
 
 async function init() {

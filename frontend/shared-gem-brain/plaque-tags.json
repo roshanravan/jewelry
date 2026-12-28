@@ -1,0 +1,45 @@
+{
+  "schema": "rayan.shared.plaque_tags.v1",
+  "schema_version": "1.2.0",
+  "updated_at": "2026-12-28T16:00:00Z",
+  "public_safe": true,
+  "contains_pricing": false,
+  "metals": [
+    "14K",
+    "18K",
+    "Platinum"
+  ],
+  "eras_and_decades": [
+    "18th Century",
+    "19th Century",
+    "Victorian",
+    "Edwardian",
+    "Art Nouveau",
+    "Art Deco",
+    "Retro",
+    "Vintage",
+    "Modern",
+    "Circa 1910",
+    "Circa 1920",
+    "Circa 1930",
+    "Circa 1950",
+    "1940's",
+    "1960's",
+    "70's"
+  ],
+  "origins": [
+    "French",
+    "Burma",
+    "Ceylon",
+    "Colombian",
+    "Kashmir"
+  ],
+  "cert_and_treatment_tags": [
+    "GIA Certified",
+    "EGL Certified",
+    "Unheated",
+    "Minor Oil",
+    "Natural",
+    "Natural Pearls"
+  ]
+}

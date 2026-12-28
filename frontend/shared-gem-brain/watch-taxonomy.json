@@ -1,0 +1,204 @@
+{
+  "schema": "rayan.shared.watch_taxonomy.v1",
+  "schema_version": "1.2.0",
+  "updated_at": "2026-12-28T16:00:00Z",
+  "public_safe": true,
+  "timepiece_types": [
+    "Wristwatch",
+    "Pocket Watch",
+    "Jeweled / Cocktail / Secret Watch",
+    "Pendant / Lapel / Brooch Watch",
+    "Desk / Table / Travel Clock"
+  ],
+  "case_materials": [
+    "Platinum (PT950)",
+    "18K Yellow Gold",
+    "18K Rose / Pink Gold",
+    "18K White Gold",
+    "14K Gold",
+    "Two-Tone (Steel & Gold)",
+    "Stainless Steel",
+    "Titanium",
+    "Tantalum",
+    "Ceramic",
+    "Carbon / Composite",
+    "Bronze / Brass",
+    "Sterling Silver",
+    "Gold-Filled / Plated",
+    "Other / Mixed"
+  ],
+  "case_shapes": [
+    "Round",
+    "Rectangular / Tank",
+    "Square / Santos",
+    "Tonneau",
+    "Cushion",
+    "Oval / Baignoire",
+    "Octagonal",
+    "Asymmetrical / Crash",
+    "Hunter / Savonnette (Pocket)",
+    "Open-Face (Pocket)",
+    "Cuff / Bracelet Integrated"
+  ],
+  "caseback_types": [
+    "Solid / Snap-On",
+    "Solid / Screw-Down",
+    "Sapphire Exhibition / Display",
+    "Officer / Hinged Dust Cover",
+    "Engraved / Personalized",
+    "Monobloc / Front-Loading"
+  ],
+  "winding_types": [
+    "Manual-Wind (Hand-Wound)",
+    "Automatic (Self-Winding)",
+    "Micro-Rotor Automatic",
+    "Quartz / High-Accuracy Quartz",
+    "Spring Drive / Hybrid",
+    "Key-Wind (Antique Pocket)",
+    "8-Day / Desk Clock Mechanical",
+    "Unknown"
+  ],
+  "movement_certifications": [
+    "Poinçon de Genève",
+    "COSC",
+    "METAS",
+    "Patek Philippe Seal",
+    "Chronometer",
+    "None / Uncertified"
+  ],
+  "complications": [
+    "Time-Only (Two / Three Hand)",
+    "Date / Big Date",
+    "Day-Date",
+    "Triple Calendar",
+    "Annual Calendar",
+    "Perpetual Calendar (QP)",
+    "Moonphase",
+    "Chronograph",
+    "Flyback Chronograph",
+    "Split-Seconds / Rattrapante",
+    "GMT / Dual Time",
+    "World Time",
+    "Tourbillon",
+    "Minute Repeater / Chiming",
+    "Alarm / Sonnerie",
+    "Power Reserve Indicator",
+    "Jump Hour / Wandering Hour",
+    "Equation of Time / Astronomical",
+    "Skeleton / Openworked"
+  ],
+  "dial_materials_finishes": [
+    "Silvered / Sunburst",
+    "Black Lacquer / Gloss",
+    "Gilt / Gloss Black",
+    "Grand Feu Enamel",
+    "Cloisonné / Champlevé Enamel",
+    "Guilloché (Engine-Turned)",
+    "Salmon / Copper",
+    "Mother-of-Pearl (MOP)",
+    "Hardstone (Lapis, Onyx, Malachite, Opal, Tiger's Eye)",
+    "Meteorite",
+    "Pavé Diamond / Gem-Set",
+    "Sector / Breguet Numerals",
+    "Skeleton / Openworked",
+    "Fumé / Gradient",
+    "Porcelain"
+  ],
+  "marker_lume_types": [
+    "None / Non-Luminous",
+    "Radium (Early Vintage)",
+    "Tritium (T Swiss T)",
+    "Luminova / Super-LumiNova",
+    "Chromalight",
+    "Diamond / Baguette Indexes",
+    "Roman / Breguet Numerals",
+    "Applied Baton / Arabic"
+  ],
+  "crystal_types": [
+    "Sapphire",
+    "Domed Acrylic / Plexiglass",
+    "Mineral Glass",
+    "Faceted / Shaped Crystal",
+    "Unknown"
+  ],
+  "bezel_types": [
+    "Smooth / Polished",
+    "Fluted / Engine-Turned",
+    "Tachymeter",
+    "Rotating Dive (Unidirectional)",
+    "Bidirectional GMT / 24-Hour",
+    "Factory Gem-Set (Diamond / Baguette / Colored Stone)",
+    "Aftermarket Gem-Set",
+    "Stepped / Hobnail (Clous de Paris)"
+  ],
+  "clasp_types": [
+    "Pin / Tang Buckle",
+    "Deployant / Folding Clasp",
+    "Integrated Bracelet Clasp",
+    "Concealed Butterfly Clasp",
+    "Jewelry Box Clasp with Safety",
+    "None / Head Only"
+  ],
+  "gem_setting_statuses": [
+    "None",
+    "Factory Original",
+    "Aftermarket / Custom",
+    "Bezel Only",
+    "Full Pavé / Iced",
+    "Unverified"
+  ],
+  "box_statuses": [
+    "Original Presentation Box (Inner & Outer)",
+    "Original Box Only",
+    "Period-Correct Box",
+    "Service Pouch / Travel Case",
+    "No Box"
+  ],
+  "papers_statuses": [
+    "Original Warranty Card / Certificate (Dated)",
+    "Original Warranty Papers (Undated)",
+    "Extract from the Archives",
+    "Service Papers / Manufacturer Receipt",
+    "Auction / Dealer Provenance Invoice",
+    "No Papers (Watch Only)"
+  ],
+  "condition_grades": [
+    "NOS / Unworn (Factory Stickers)",
+    "Mint / Like New",
+    "Excellent (Light Handling)",
+    "Very Good (Honest Wear)",
+    "Good (Visible Wear / Vintage Patina)",
+    "Fair (Needs Restoration / Service)",
+    "Project / Incomplete / Non-Running"
+  ],
+  "case_polish_statuses": [
+    "Unpolished (Sharp Factory Bevels / Hallmarks)",
+    "Lightly Polished",
+    "Polished / Refinished",
+    "Unknown — Requires Physical Inspection"
+  ],
+  "dial_statuses": [
+    "Original Untouched",
+    "Original with Tropical / Honest Patina",
+    "Manufacturer Service Replacement Dial",
+    "Refinished / Restored Dial",
+    "Aftermarket / Custom Dial",
+    "Unknown — Requires Physical Inspection"
+  ],
+  "running_statuses": [
+    "Running & Keeping Time (Client-Reported)",
+    "Running — Needs Service / Amplitude Unknown",
+    "Intermittent / Stops",
+    "Not Running / Needs Battery or Overhaul",
+    "Chronograph / Complication Needs Attention",
+    "Unknown"
+  ],
+  "recommended_media_slots": [
+    "Dial Front (Straight-On Daylight)",
+    "Caseback & Hallmarks / Serial Engravings",
+    "Crown & Side Case Profile / Lug Bevels",
+    "Clasp / Bracelet Maker's Mark (e.g., Gay Frères, JPH)",
+    "Movement / Caliber (Only if Exhibition Back or Already Opened by Watchmaker)",
+    "Warranty Card, Archive Extract & Box (Client-Supplied Reference Docs)"
+  ]
+}

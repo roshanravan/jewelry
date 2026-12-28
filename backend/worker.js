@@ -26,6 +26,7 @@ import {
   runWorkersAiWithFallback,
   getConciergeManifest,
 } from './lib/lab-scanner.js';
+import { getBundledSharedBrainCatalog } from './lib/shared-brain.js';
 
 const MAX_FILES = 5;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024; // 25 MB safely under Resend's 40 MB email limit
@@ -1275,6 +1276,7 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
     .map((it, idx) => {
       const g = it.gemstone || {};
       const j = it.jewelry || {};
+      const t = it.timepiece || {};
       const l = it.labReport || {};
       const flags = Array.isArray(it.disclosureFlags) ? it.disclosureFlags : [];
       const rows = renderRows([
@@ -1292,8 +1294,15 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
         ['Treatment / Disclosure', g.treatmentStatus],
         ['Observation Basis', g.observationBasis === 'certificate_stated' ? 'certificate_stated (pending physical lab verification)' : g.observationBasis],
         ['Metal', j.metal],
-        ['Hallmarks / Signed House', [j.hallmarks, j.signedHouse].filter(Boolean).join(' · ')],
+        ['Hallmarks / Signed House', [j.hallmarks, j.signedHouse, j.attributionStatus ? `(${j.attributionStatus})` : ''].filter(Boolean).join(' · ')],
+        ['Double-Signed / Sub-Line', [j.retailerDoubleSigned ? `Retailer: ${j.retailerDoubleSigned}` : '', j.designerSubLine].filter(Boolean).join(' · ')],
         ['Era / Provenance', j.eraOrPeriod],
+        ['Timepiece Type / Brand / Model', [t.timepieceType, t.brand, t.model].filter(Boolean).join(' · ')],
+        ['Watch Ref. / Serial / Year', [t.referenceNumber ? `Ref. ${t.referenceNumber}` : '', t.caseSerial ? `Serial: ${t.caseSerial}` : '', t.yearCirca].filter(Boolean).join(' · ')],
+        ['Watch Case / Size / Caliber', [t.caseMaterial, t.diameterMm, t.movementCaliber].filter(Boolean).join(' · ')],
+        ['Watch Complications / Maker', [t.complications, t.caseBraceletMaker ? `Maker: ${t.caseBraceletMaker}` : ''].filter(Boolean).join(' · ')],
+        ['Watch Gem-Setting Status', t.gemSettingStatus],
+        ['Watch Box / Papers / Running', [t.boxStatus, t.papersStatus ? `${t.papersStatus} (client_supplied_unverified)` : '', t.runningStatus].filter(Boolean).join(' · ')],
         ['Purchase Date / Price', [j.dateOfPurchase, j.purchasePrice].filter(Boolean).join(' · ')],
         ['Condition', j.condition],
         ['Piece Count / Gross Wt', j.pieceCountOrGrossWeight],
@@ -1603,13 +1612,14 @@ export default {
       const provider = getActiveAiProvider(env);
       const workersAiBound = Boolean(env.AI && typeof env.AI.run === 'function');
       const manifest = getConciergeManifest();
+      const catalog = getBundledSharedBrainCatalog();
       return jsonResponse(
         {
           ok: true,
           service: 'rayan-gems-concierge',
           version: '2.4',
           mode: manifest?.mode || 'public-concierge',
-          sharedBrainVersion: manifest?.shared_brain?.schema_version || '1.0.0',
+          sharedBrainVersion: manifest?.shared_brain?.schema_version || catalog?.manifest?.schema_version || '1.2.0',
           aiEnabled: provider !== 'off',
           ocrEnabled: workersAiBound || provider !== 'off',
           workersAiBound,

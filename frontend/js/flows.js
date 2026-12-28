@@ -15,8 +15,301 @@ const RETAIL_CATEGORIES = [
   { value: 'Fine / Signed Jewelry', sub: 'Cartier, VCA, Bulgari, bespoke' },
   { value: 'Antique / Vintage', sub: 'Georgian, Victorian, Art Deco, Retro' },
   { value: 'Pearls', sub: 'Natural, South Sea, Akoya, Tahitian' },
-  { value: 'Luxury Watch', sub: 'Patek, AP, Rolex, Cartier, vintage' },
+  { value: 'Timepieces / Watches', sub: 'Wristwatches, pocket watches, cocktail/secret watches, clocks' },
 ];
+
+const DEFAULT_ATTRIBUTION_STATUSES = [
+  'Signed',
+  "Maker's Mark / French Lozenge",
+  'Archive Verified',
+  'Attributed to',
+  'In the Style of',
+  'Unsigned / Custom',
+];
+
+export function isWatchItem(item) {
+  if (!item) return false;
+  const cat = String(item.category || '').trim();
+  const type = String(item.itemType || '').trim();
+  if (cat === 'Timepieces / Watches' || cat === 'Luxury Watch' || cat === 'Watch') return true;
+  if (/watch|timepiece|clock/i.test(type)) return true;
+  return Boolean(item.watchBrand || item.timepieceType || item.watchRefNumber);
+}
+
+function renderSignedJewelryFields(item, data, { idPrefix = 'sg' } = {}) {
+  const registry = data?.signedHouses || {};
+  const houses =
+    Array.isArray(registry.houses) && registry.houses.length
+      ? registry.houses
+      : (data?.gemstones?.signedHouses || []).map((h) => ({ name: h.name, aliases: [], country: '' }));
+  const attributionStatuses =
+    Array.isArray(registry.attribution_statuses) && registry.attribution_statuses.length
+      ? registry.attribution_statuses
+      : DEFAULT_ATTRIBUTION_STATUSES;
+  const doubleSignedRetailers = Array.isArray(registry.notable_retailers_double_signed)
+    ? registry.notable_retailers_double_signed
+    : [];
+
+  const houseListId = `${idPrefix}SignedHousesList`;
+  const retailerListId = `${idPrefix}DoubleSignedList`;
+
+  return `
+    <div class="field span-2" style="margin-top:0.25rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle, rgba(255,255,255,0.08));">
+      <div class="field-label-row">
+        <strong style="font-size:0.84rem; letter-spacing:0.04em; text-transform:uppercase; color:var(--accent);">Signed Jewelry Attribution</strong>
+        <button type="button" class="btn btn-outline-gold btn-sm" data-open-decoder="houses" style="padding:0.2rem 0.55rem; font-size:0.72rem;">Browse Houses (${houses.length})</button>
+      </div>
+      <p class="field-hint" style="margin:0.2rem 0 0;">Search auction-grade houses (aliases like <em>Judith Lieber</em>, <em>Georges L'Enfant</em>, <em>Drayson</em>, <em>M.F.C.</em>) or type any unlisted house verbatim.</p>
+    </div>
+    <div class="field">
+      <label>Maker / Signed House</label>
+      <input
+        type="text"
+        class="input"
+        list="${houseListId}"
+        data-bind="item.signedHouse"
+        value="${escapeHtml(item.signedHouse)}"
+        placeholder="e.g., Cartier, Suzanne Belperron, JAR, or type unlisted house…"
+      />
+      <datalist id="${houseListId}">
+        ${houses
+          .map((h) => {
+            const aliasHint = Array.isArray(h.aliases) && h.aliases.length ? ` (${h.aliases.slice(0, 3).join(', ')})` : '';
+            return `<option value="${escapeHtml(h.name)}" label="${escapeHtml(`${h.name}${aliasHint}`)}"></option>`;
+          })
+          .join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Attribution / Mark Status</label>
+      <select class="select" data-bind="item.attributionStatus">
+        ${renderSelectOptions(attributionStatuses, item.attributionStatus, 'Select attribution status…')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Retailer / Double-Signed (Optional)</label>
+      <input
+        type="text"
+        class="input"
+        list="${retailerListId}"
+        data-bind="item.retailerDoubleSigned"
+        value="${escapeHtml(item.retailerDoubleSigned)}"
+        placeholder="e.g., Tiffany & Co., Gübelin, Serpico y Laino, Asprey…"
+      />
+      <datalist id="${retailerListId}">
+        ${doubleSignedRetailers.map((r) => `<option value="${escapeHtml(r)}"></option>`).join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Designer / Period Sub-Line (Optional)</label>
+      <input
+        type="text"
+        class="input"
+        data-bind="item.designerSubLine"
+        value="${escapeHtml(item.designerSubLine)}"
+        placeholder="e.g., Jean Schlumberger for Tiffany & Co., Cartier London, Reflection"
+      />
+    </div>
+  `;
+}
+
+function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = true } = {}) {
+  const wb = data?.watchBrands || {};
+  const wt = data?.watchTaxonomy || {};
+  const brands = Array.isArray(wb.brands) ? wb.brands : [];
+  const doubleSigned = Array.isArray(wb.double_signed_watch_retailers) ? wb.double_signed_watch_retailers : [];
+  const casemakers = Array.isArray(wb.notable_casemakers_and_bracelets) ? wb.notable_casemakers_and_bracelets : [];
+
+  const types = Array.isArray(wt.timepiece_types) ? wt.timepiece_types : [
+    'Wristwatch',
+    'Pocket Watch',
+    'Jeweled / Cocktail / Secret Watch',
+    'Pendant / Lapel / Brooch Watch',
+    'Desk / Table / Travel Clock',
+  ];
+  const caseMaterials = Array.isArray(wt.case_materials) ? wt.case_materials : [];
+  const windingTypes = Array.isArray(wt.winding_types) ? wt.winding_types : [];
+  const complications = Array.isArray(wt.complications) ? wt.complications : [];
+  const gemSettings = Array.isArray(wt.gem_setting_statuses) ? wt.gem_setting_statuses : [
+    'None',
+    'Factory Original',
+    'Aftermarket / Custom',
+    'Bezel Only',
+    'Full Pavé / Iced',
+    'Unverified',
+  ];
+  const boxStatuses = Array.isArray(wt.box_statuses) ? wt.box_statuses : [];
+  const papersStatuses = Array.isArray(wt.papers_statuses) ? wt.papers_statuses : [];
+  const conditionGrades = Array.isArray(wt.condition_grades) ? wt.condition_grades : [];
+  const runningStatuses = Array.isArray(wt.running_statuses) ? wt.running_statuses : [];
+
+  const brandListId = `${idPrefix}WatchBrandsList`;
+  const retailerListId = `${idPrefix}WatchDoubleSignedList`;
+  const windingListId = `${idPrefix}WatchWindingList`;
+  const compListId = `${idPrefix}WatchCompList`;
+  const caseMakerListId = `${idPrefix}WatchCasemakerList`;
+
+  return `
+    <div class="field span-2" style="margin-top:0.25rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle, rgba(255,255,255,0.08));">
+      <strong style="font-size:0.84rem; letter-spacing:0.04em; text-transform:uppercase; color:var(--accent);">Timepiece / Horological Specifications</strong>
+      <p class="field-hint" style="margin:0.2rem 0 0;">Search auction-house brands, GPHG/AHCI independents, and pocket watch masters—or enter any unlisted brand verbatim.</p>
+    </div>
+    <div class="field">
+      <label>Timepiece Type</label>
+      <select class="select" data-bind="item.timepieceType">
+        ${renderSelectOptions(types, item.timepieceType, 'Select timepiece type…')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Watch Brand / Manufacture</label>
+      <input
+        type="text"
+        class="input"
+        list="${brandListId}"
+        data-bind="item.watchBrand"
+        value="${escapeHtml(item.watchBrand)}"
+        placeholder="e.g., Patek Philippe, F.P. Journe, Cartier, Rolex…"
+      />
+      <datalist id="${brandListId}">
+        ${brands
+          .map((b) => {
+            const aliasHint = Array.isArray(b.aliases) && b.aliases.length ? ` (${b.aliases.slice(0, 2).join(', ')})` : '';
+            return `<option value="${escapeHtml(b.name)}" label="${escapeHtml(`${b.name}${aliasHint}`)}"></option>`;
+          })
+          .join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Model / Collection</label>
+      <input type="text" class="input" data-bind="item.watchModel" value="${escapeHtml(item.watchModel)}" placeholder="e.g., Perpetual Calendar, Chronomètre Bleu, Crash, Cocktail Watch" />
+    </div>
+    <div class="field">
+      <label>Reference #</label>
+      <input type="text" class="input" data-bind="item.watchRefNumber" value="${escapeHtml(item.watchRefNumber)}" placeholder="e.g., 3940J, 15202ST, 6263" />
+    </div>
+    <div class="field">
+      <label>Case / Serial # (Optional)</label>
+      <input type="text" class="input" data-bind="item.watchCaseSerial" value="${escapeHtml(item.watchCaseSerial)}" placeholder="e.g., Case #2,814,xxx (partial OK)" />
+    </div>
+    <div class="field">
+      <label>Year / Circa</label>
+      <input type="text" class="input" data-bind="item.watchYearCirca" value="${escapeHtml(item.watchYearCirca)}" placeholder="e.g., 1989 or Circa 1955" />
+    </div>
+    <div class="field">
+      <label>Double-Signed Dial / Retailer (Optional)</label>
+      <input
+        type="text"
+        class="input"
+        list="${retailerListId}"
+        data-bind="item.retailerDoubleSigned"
+        value="${escapeHtml(item.retailerDoubleSigned)}"
+        placeholder="e.g., Tiffany & Co., Gübelin, Beyer, Serpico y Laino…"
+      />
+      <datalist id="${retailerListId}">
+        ${doubleSigned.map((r) => `<option value="${escapeHtml(r)}"></option>`).join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Case Material</label>
+      <select class="select" data-bind="item.watchCaseMaterial">
+        ${renderSelectOptions(caseMaterials, item.watchCaseMaterial, 'Select case material…')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Diameter / Case Dimensions (mm)</label>
+      <input type="text" class="input" data-bind="item.watchDiameterMm" value="${escapeHtml(item.watchDiameterMm)}" placeholder="e.g., 36 mm or 28 × 22 mm" />
+    </div>
+    <div class="field">
+      <label>Movement / Caliber &amp; Winding</label>
+      <input
+        type="text"
+        class="input"
+        list="${windingListId}"
+        data-bind="item.watchMovementCaliber"
+        value="${escapeHtml(item.watchMovementCaliber)}"
+        placeholder="e.g., Cal. 240 Q · Micro-Rotor Automatic, Manual-Wind"
+      />
+      <datalist id="${windingListId}">
+        ${windingTypes.map((w) => `<option value="${escapeHtml(w)}"></option>`).join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Complications</label>
+      <input
+        type="text"
+        class="input"
+        list="${compListId}"
+        data-bind="item.watchComplications"
+        value="${escapeHtml(item.watchComplications)}"
+        placeholder="e.g., Perpetual Calendar (QP), Moonphase, Chronograph"
+      />
+      <datalist id="${compListId}">
+        ${complications.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Case / Bracelet Maker (Optional)</label>
+      <input
+        type="text"
+        class="input"
+        list="${caseMakerListId}"
+        data-bind="item.watchCaseBraceletMaker"
+        value="${escapeHtml(item.watchCaseBraceletMaker)}"
+        placeholder="e.g., Jean-Pierre Hagmann (JPH), Gay Frères (GF)"
+      />
+      <datalist id="${caseMakerListId}">
+        ${casemakers.map((m) => `<option value="${escapeHtml(m)}"></option>`).join('')}
+      </datalist>
+    </div>
+    <div class="field">
+      <label>Gem-Setting Status</label>
+      <select class="select" data-bind="item.watchGemSettingStatus">
+        ${renderSelectOptions(gemSettings, item.watchGemSettingStatus, 'Select gem-setting status…')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Box Status</label>
+      <select class="select" data-bind="item.watchBoxStatus">
+        ${renderSelectOptions(boxStatuses, item.watchBoxStatus, 'Select box status…')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Papers / Archive Extract</label>
+      <select class="select" data-bind="item.watchPapersStatus">
+        ${renderSelectOptions(papersStatuses, item.watchPapersStatus, 'Select papers / extract status…')}
+      </select>
+    </div>
+    ${
+      includeCondition
+        ? `<div class="field">
+            <label>Condition Grade</label>
+            <select class="select" data-bind="item.condition">
+              ${renderSelectOptions(conditionGrades, item.condition, 'Select condition grade…')}
+            </select>
+          </div>`
+        : ''
+    }
+    <div class="field">
+      <label>Running Status</label>
+      <select class="select" data-bind="item.watchRunningStatus">
+        ${renderSelectOptions(runningStatuses, item.watchRunningStatus, 'Select running status…')}
+      </select>
+    </div>
+    <div class="field span-2">
+      <div class="insight-box is-info">
+        <div class="insight-title">
+          <span>Horological Provenance &amp; Physical Inspection Notice</span>
+          <span style="font-family:var(--font-mono); font-size:0.66rem;">CLIENT_SUPPLIED_UNVERIFIED</span>
+        </div>
+        <p>
+          Watch warranty cards, service receipts, and archive extracts uploaded with this dossier are treated as
+          <strong>client-supplied unverified reference documents</strong>. Movement authenticity, originality
+          (including Factory Original vs. Aftermarket gem-setting), and valuation always require physical inspection by Rayan Gems Inc.
+        </p>
+      </div>
+    </div>
+  `;
+}
 
 const APPRAISAL_FUNCTIONS = [
   'Insurance',
@@ -471,6 +764,7 @@ function renderRetailBuyStep(stepId, state, data) {
   const isFancy = cat === 'Fancy Color Diamond';
   const isColored = cat === 'Colored Gemstone';
   const isPearl = cat === 'Pearls';
+  const isWatch = isWatchItem(item);
 
   if (stepId === 'category') {
     return `
@@ -528,7 +822,6 @@ function renderRetailBuyStep(stepId, state, data) {
     const origins = getOriginsForSelectedGem(item, data);
     const metals = data.gemstones.metals.map((m) => ({ value: m.retail_label, label: m.retail_label }));
     const periods = data.gemstones.periods.map((p) => ({ value: `${p.name} (${p.dateDisplay})`, label: `${p.name} (${p.dateDisplay})` }));
-    const houses = data.gemstones.signedHouses.map((h) => ({ value: h.name, label: h.name }));
 
     return `
       <h2 class="step-heading">Refine Your Preferences</h2>
@@ -656,20 +949,12 @@ function renderRetailBuyStep(stepId, state, data) {
                     </select>
                   </div>
                 `
+                : isWatch
+                ? `${renderWatchFields(item, data, { idPrefix: 'rb', includeCondition: false })}`
                 : `
                   <div class="field">
                     <label>Item Type</label>
                     ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false)}
-                  </div>
-                  <div class="field">
-                    <label>Designer / Maison / Watchmaker (Optional)</label>
-                    <input type="text" class="input" list="houseSuggestions" data-bind="item.signedHouse" value="${escapeHtml(item.signedHouse)}" placeholder="e.g., Cartier, Van Cleef & Arpels, Patek Philippe" />
-                    <datalist id="houseSuggestions">
-                      ${houses.map((h) => `<option value="${escapeHtml(h.label)}"></option>`).join('')}
-                      <option value="Patek Philippe"></option>
-                      <option value="Rolex"></option>
-                      <option value="Audemars Piguet"></option>
-                    </datalist>
                   </div>
                   <div class="field">
                     <label>Era / Style</label>
@@ -677,12 +962,13 @@ function renderRetailBuyStep(stepId, state, data) {
                       ${renderSelectOptions(periods, item.eraOrPeriod, 'Any era or select period…')}
                     </select>
                   </div>
-                  <div class="field">
+                  <div class="field span-2">
                     <label>Metal Preference</label>
                     <select class="select" data-bind="item.metal">
                       ${renderSelectOptions(metals, item.metal, 'Select metal…')}
                     </select>
                   </div>
+                  ${renderSignedJewelryFields(item, data, { idPrefix: 'rb' })}
                 `
         }
       </div>
@@ -843,9 +1129,10 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
   }
 
   if (stepId === 'item') {
+    const watchMode = isWatchItem(item);
     return `
-      <h2 class="step-heading">Item Details &amp; Hallmarks</h2>
-      <p class="step-subcopy">Add one or multiple pieces into this Case Dossier. If you see tiny numbers or signatures inside the metal, tap <strong>Decode Stamp / House</strong>.</p>
+      <h2 class="step-heading">Item Details, Attribution &amp; Hallmarks</h2>
+      <p class="step-subcopy">Add one or multiple pieces into this Case Dossier. Select <strong>Timepieces / Watches</strong> for horological fields, or tap <strong>Decode Stamp / House</strong> for hallmarks.</p>
       ${renderMultiItemBar(state)}
       <div class="form-grid">
         <div class="field">
@@ -858,42 +1145,49 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
           <label>Type of Item</label>
           ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', true)}
         </div>
-        <div class="field">
-          <label>Main Stone (If Applicable)</label>
-          ${renderGemstoneSelector(item, data, false)}
-        </div>
-        <div class="field">
-          <label>Approx. Carat / Weight (If Known)</label>
-          <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., ~2.5 ct center or 18.4 g total" />
-        </div>
-        <div class="field">
-          <label>Metal</label>
-          <select class="select" data-bind="item.metal">
-            ${renderSelectOptions(metals, item.metal, 'Select metal or unsure…')}
-          </select>
-        </div>
-        <div class="field">
-          <div class="field-label-row">
-            <label>Hallmarks / Signed Brand</label>
-            <button type="button" class="btn btn-outline-gold btn-sm" data-open-decoder="stamps" style="padding:0.2rem 0.55rem; font-size:0.72rem;">Decode Stamp / House</button>
-          </div>
-          <input type="text" class="input" data-bind="item.hallmarks" value="${escapeHtml(item.hallmarks)}" placeholder="e.g., 750, PT950, Cartier, or Unmarked" />
-        </div>
-        <div class="field">
-          <label>Approximate Era / Provenance</label>
-          <select class="select" data-bind="item.eraOrPeriod">
-            ${renderSelectOptions(periods, item.eraOrPeriod, 'Select approximate era or unsure…')}
-          </select>
-        </div>
-        <div class="field">
-          <label>Known Treatment / Origin Status</label>
-          <select class="select" data-bind="item.treatmentStatus">
-            ${renderSelectOptions(treatments, item.treatmentStatus, 'Select if known…')}
-          </select>
-        </div>
+        ${
+          watchMode
+            ? `${renderWatchFields(item, data, { idPrefix: 'rs', includeCondition: true })}`
+            : `
+              <div class="field">
+                <label>Main Stone (If Applicable)</label>
+                ${renderGemstoneSelector(item, data, false)}
+              </div>
+              <div class="field">
+                <label>Approx. Carat / Weight (If Known)</label>
+                <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., ~2.5 ct center or 18.4 g total" />
+              </div>
+              <div class="field">
+                <label>Metal</label>
+                <select class="select" data-bind="item.metal">
+                  ${renderSelectOptions(metals, item.metal, 'Select metal or unsure…')}
+                </select>
+              </div>
+              <div class="field">
+                <div class="field-label-row">
+                  <label>Hallmarks / Metal Stamps</label>
+                  <button type="button" class="btn btn-outline-gold btn-sm" data-open-decoder="stamps" style="padding:0.2rem 0.55rem; font-size:0.72rem;">Decode Stamp / House</button>
+                </div>
+                <input type="text" class="input" data-bind="item.hallmarks" value="${escapeHtml(item.hallmarks)}" placeholder="e.g., 750, PT950, French Eagle's Head, or Unmarked" />
+              </div>
+              <div class="field">
+                <label>Approximate Era / Provenance</label>
+                <select class="select" data-bind="item.eraOrPeriod">
+                  ${renderSelectOptions(periods, item.eraOrPeriod, 'Select approximate era or unsure…')}
+                </select>
+              </div>
+              <div class="field">
+                <label>Known Treatment / Origin Status</label>
+                <select class="select" data-bind="item.treatmentStatus">
+                  ${renderSelectOptions(treatments, item.treatmentStatus, 'Select if known…')}
+                </select>
+              </div>
+              ${renderSignedJewelryFields(item, data, { idPrefix: 'rs' })}
+            `
+        }
         <div class="field span-2">
           <label>Additional Item Notes / History</label>
-          <textarea class="textarea" data-bind="item.notes" placeholder="Mention family history, damage, missing stones, or prior receipts…">${escapeHtml(item.notes)}</textarea>
+          <textarea class="textarea" data-bind="item.notes" placeholder="Mention family history, damage, missing stones, service history, or prior receipts…">${escapeHtml(item.notes)}</textarea>
         </div>
       </div>
       ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
@@ -992,56 +1286,68 @@ function renderTradeSpecsFields(state, data, ocrEnabled = false) {
   const item = state.items[state.activeItemIndex] || state.items[0];
   const shapes = data.gemstones.diamond.shapes.map((s) => ({ value: s.trade_label, label: `${s.trade_label} — ${s.retail_label}` }));
   const treatments = getTreatmentOptionsForItem(item, data).map((t) => ({ value: t.id, label: t.trade_label }));
+  const watchMode = isWatchItem(item);
+  const showSignedPanel =
+    !watchMode &&
+    (item.category === 'Signed / Estate Jewelry' ||
+      Boolean(item.signedHouse || item.attributionStatus || item.retailerDoubleSigned || item.designerSubLine));
 
   return `
     ${renderMultiItemBar(state)}
     <div class="form-grid">
-      <div class="field">
+      <div class="field ${watchMode ? 'span-2' : ''}">
         <label>Category</label>
         <select class="select" data-bind="item.category">
           ${renderSelectOptions(
-            ['Natural Diamond', 'Fancy Color Diamond', 'Colored Gemstone', 'Signed / Estate Jewelry', 'Diamond / Gem Parcel', 'Natural / Cultured Pearls', 'Watch'],
-            item.category,
+            ['Natural Diamond', 'Fancy Color Diamond', 'Colored Gemstone', 'Signed / Estate Jewelry', 'Diamond / Gem Parcel', 'Natural / Cultured Pearls', 'Timepieces / Watches'],
+            item.category === 'Watch' ? 'Timepieces / Watches' : item.category,
             'Select category…'
           )}
         </select>
       </div>
-      <div class="field">
-        <label>Species / Variety (if Colored)</label>
-        ${renderGemstoneSelector(item, data, true)}
-      </div>
-      <div class="field">
-        <label>Shape / Cut</label>
-        <select class="select" data-bind="item.shapeOrCut">
-          ${renderSelectOptions(shapes, item.shapeOrCut, 'Select shape…')}
-        </select>
-      </div>
-      <div class="field">
-        <label>${isBuy ? 'Exact Carat / Dimensions' : 'Total Weight / Piece Count'}</label>
-        <input type="text" class="input" data-bind="${isBuy ? 'item.caratOrDimensions' : 'item.pieceCountOrGrossWeight'}" value="${escapeHtml(isBuy ? item.caratOrDimensions : item.pieceCountOrGrossWeight)}" placeholder="${isBuy ? 'e.g., 3.00–3.50 ct, L/W 1.40+' : 'e.g., 14.20 ct / 8 pcs or 4.18 ct single'}" />
-      </div>
-      <div class="field">
-        <label>Color / Fancy Call</label>
-        <input type="text" class="input" data-bind="item.color" value="${escapeHtml(item.color)}" placeholder="e.g., D–F, FIY, Pigeon's Blood, Royal Blue" />
-      </div>
-      <div class="field">
-        <label>Clarity / Cut / Fluor</label>
-        <input type="text" class="input" data-bind="item.clarity" value="${escapeHtml(item.clarity)}" placeholder="e.g., VVS2–VS1, 3EX, None–Faint, No BGM" />
-      </div>
-      ${renderLabFields(item, data, true, ocrEnabled)}
-      <div class="field">
-        <label>${isBuy ? 'Treatment Restrictions' : 'Treatment / Disclosure Status'}</label>
-        <select class="select" data-bind="item.treatmentStatus">
-          ${renderSelectOptions(treatments, item.treatmentStatus, 'Select treatment stance…')}
-        </select>
-      </div>
-      <div class="field">
-        <label>Origin / Signature (If Relevant)</label>
-        <input type="text" class="input" data-bind="item.originPreferenceOrClaim" value="${escapeHtml(item.originPreferenceOrClaim)}" placeholder="e.g., Burma, Colombia, Kashmir, Cartier" />
-      </div>
+      ${
+        watchMode
+          ? `${renderWatchFields(item, data, { idPrefix: 'tr', includeCondition: true })}`
+          : `
+            <div class="field">
+              <label>Species / Variety (if Colored)</label>
+              ${renderGemstoneSelector(item, data, true)}
+            </div>
+            <div class="field">
+              <label>Shape / Cut</label>
+              <select class="select" data-bind="item.shapeOrCut">
+                ${renderSelectOptions(shapes, item.shapeOrCut, 'Select shape…')}
+              </select>
+            </div>
+            <div class="field">
+              <label>${isBuy ? 'Exact Carat / Dimensions' : 'Total Weight / Piece Count'}</label>
+              <input type="text" class="input" data-bind="${isBuy ? 'item.caratOrDimensions' : 'item.pieceCountOrGrossWeight'}" value="${escapeHtml(isBuy ? item.caratOrDimensions : item.pieceCountOrGrossWeight)}" placeholder="${isBuy ? 'e.g., 3.00–3.50 ct, L/W 1.40+' : 'e.g., 14.20 ct / 8 pcs or 4.18 ct single'}" />
+            </div>
+            <div class="field">
+              <label>Color / Fancy Call</label>
+              <input type="text" class="input" data-bind="item.color" value="${escapeHtml(item.color)}" placeholder="e.g., D–F, FIY, Pigeon's Blood, Royal Blue" />
+            </div>
+            <div class="field">
+              <label>Clarity / Cut / Fluor</label>
+              <input type="text" class="input" data-bind="item.clarity" value="${escapeHtml(item.clarity)}" placeholder="e.g., VVS2–VS1, 3EX, None–Faint, No BGM" />
+            </div>
+            ${renderLabFields(item, data, true, ocrEnabled)}
+            <div class="field">
+              <label>${isBuy ? 'Treatment Restrictions' : 'Treatment / Disclosure Status'}</label>
+              <select class="select" data-bind="item.treatmentStatus">
+                ${renderSelectOptions(treatments, item.treatmentStatus, 'Select treatment stance…')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Origin / Signature (If Relevant)</label>
+              <input type="text" class="input" data-bind="item.originPreferenceOrClaim" value="${escapeHtml(item.originPreferenceOrClaim)}" placeholder="e.g., Burma, Colombia, Kashmir, Cartier" />
+            </div>
+            ${showSignedPanel ? renderSignedJewelryFields(item, data, { idPrefix: 'tr' }) : ''}
+          `
+      }
       <div class="field span-2">
         <label>Trade Notes / BGM / Proportions</label>
-        <textarea class="textarea" data-bind="item.notes" placeholder="Table/depth tolerances, laser inscription, eye-clean notes, parcel breakdown…">${escapeHtml(item.notes)}</textarea>
+        <textarea class="textarea" data-bind="item.notes" placeholder="Table/depth tolerances, laser inscription, eye-clean notes, parcel breakdown, or service/case notes…">${escapeHtml(item.notes)}</textarea>
       </div>
     </div>
     ${renderInsightsHtml(evaluateItemInsights(item, state.mode, data).insights)}
@@ -1533,11 +1839,24 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
   }
 
   if (stepId === 'items') {
+    const watchMode = isWatchItem(item);
+    const showSignedOnAppraisal =
+      !watchMode &&
+      (item.category === 'Fine / Signed Jewelry' ||
+        item.category === 'Antique / Vintage' ||
+        item.includeGemLabDetails ||
+        Boolean(item.signedHouse || item.attributionStatus));
     return `
-      <h2 class="step-heading">Item Information &amp; Gemological Specs</h2>
+      <h2 class="step-heading">Item Information &amp; Gemological / Horological Specs</h2>
       <p class="step-subcopy">Describe each item to be appraised. Use <strong>+ Add Another Piece</strong> to include multiple pieces under one client take-in file.</p>
       ${renderMultiItemBar(state)}
       <div class="form-grid">
+        <div class="field">
+          <label>Category (Optional)</label>
+          <select class="select" data-bind="item.category">
+            ${renderSelectOptions(RETAIL_CATEGORIES.map((c) => c.value), item.category, 'Select category (e.g., Fine / Signed Jewelry, Timepieces / Watches)…')}
+          </select>
+        </div>
         <div class="field">
           <label>Type of Item <span class="req-star">*</span></label>
           ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false)}
@@ -1582,20 +1901,29 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
           <input type="text" class="input" data-bind="item.purchasePrice" value="${escapeHtml(item.purchasePrice)}" placeholder="e.g., $14,500" />
         </div>
 
+        ${watchMode ? renderWatchFields(item, data, { idPrefix: 'ap', includeCondition: false }) : ''}
+
         <div class="field span-2">
           <label class="checkbox-row">
             <input type="checkbox" data-bind-check="item.includeGemLabDetails" ${item.includeGemLabDetails ? 'checked' : ''} />
             <span>
-              <strong>Add Lab Report or Gemstone Details (Optional)</strong>
-              <small>Expand MineralAtlas laboratory report numbers, gemstone species, metal, and hallmark decoder.</small>
+              <strong>Add Lab Report, Signed Attribution or Gemstone Details (Optional)</strong>
+              <small>Expand laboratory report numbers, Signed Jewelry attribution, gemstone species, metal, and hallmark decoder.</small>
             </span>
           </label>
         </div>
 
         ${
+          showSignedOnAppraisal && !item.includeGemLabDetails
+            ? renderSignedJewelryFields(item, data, { idPrefix: 'ap' })
+            : ''
+        }
+
+        ${
           item.includeGemLabDetails
             ? `
               ${renderLabFields(item, data, false, ocrEnabled)}
+              ${!watchMode ? renderSignedJewelryFields(item, data, { idPrefix: 'ap' }) : ''}
               <div class="field">
                 <label>Primary Gemstone / Diamond</label>
                 ${renderGemstoneSelector(item, data, false)}

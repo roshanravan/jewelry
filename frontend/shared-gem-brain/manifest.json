@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.1.0",
+  "schema_version": "1.2.0",
   "bundle_id": "rayan-gems-shared-gem-brain",
-  "updated_at": "2026-12-28T15:25:00Z",
+  "updated_at": "2026-12-28T16:00:00Z",
   "public_safe": true,
   "contains_secrets_or_pii": false,
   "contains_pricing": false,
@@ -12,7 +12,7 @@
     "lab_scanner_rules": {
       "path": "lab-scanner-rules.json",
       "schema": "rayan.shared.lab_scanner_rules.v1",
-      "description": "Lab issuer registry, hybrid pdfjs-dist text + capped-JPEG defaults, lean strict-JSON prompt, and response parser/normalizer spec."
+      "description": "Lab issuer registry (incl. CDC — C. Dunaigre Consulting GmbH), hybrid pdfjs-dist text + capped-JPEG defaults, lean strict-JSON prompt, and response parser/normalizer spec."
     },
     "gem_taxonomy": {
       "path": "gem-taxonomy.json",
@@ -23,6 +23,26 @@
       "path": "ftc-disclosures.json",
       "schema": "rayan.shared.ftc_disclosures.v1",
       "description": "FTC 16 CFR Part 23 misnomers, contradiction rules, AGTA/CIBJO enhancement codes, emerald fillers, and trade color term cautions."
+    },
+    "signed_houses": {
+      "path": "signed-houses.json",
+      "schema": "rayan.shared.signed_houses.v1",
+      "description": "Auction-grade Signed Jewelry Houses registry (Place Vendôme, Fifth Ave, French Art Deco/Retro, American heritage, British, Italian, German/Swiss/Russian, Asian/museum contemporary), attribution statuses, and double-signed retailers."
+    },
+    "watch_brands": {
+      "path": "watch-brands.json",
+      "schema": "rayan.shared.watch_brands.v1",
+      "description": "Comprehensive auction-house Watches & Timepieces brand registry (Holy Trinity, blue-chip luxury/sport/dress, vintage chronographs/military, jeweler-watchmakers, GPHG/AHCI independents, historic pocket watch masters, double-signed retailers, and casemakers/bracelet makers)."
+    },
+    "watch_taxonomy": {
+      "path": "watch-taxonomy.json",
+      "schema": "rayan.shared.watch_taxonomy.v1",
+      "description": "Public horological reference enumerations for timepiece types, case materials/shapes/backs, winding, movement certifications, complications, dials, lume, crystals, bezels, clasps, gem-setting status, box/papers, condition, and media slots."
+    },
+    "plaque_tags": {
+      "path": "plaque-tags.json",
+      "schema": "rayan.shared.plaque_tags.v1",
+      "description": "Public-safe trade-show display plaque tag groups (metals, eras/decades, classic origins, and cert/treatment callouts — zero pricing)."
     }
   }
 }

@@ -9,8 +9,42 @@ export function createHallmarkDecoder({ modalEl, bodyEl, closeBtn, data, onSelec
   let activeTab = 'stamps'; // 'stamps' | 'houses'
   let searchQuery = '';
 
+  function getMergedHouses() {
+    const legacy = Array.isArray(data.gemstones?.signedHouses) ? data.gemstones.signedHouses : [];
+    const legacyByName = new Map(legacy.map((h) => [String(h.name || '').toLowerCase(), h]));
+    const registry = Array.isArray(data.signedHouses?.houses) ? data.signedHouses.houses : [];
+
+    if (!registry.length) return legacy;
+
+    const merged = [];
+    const seen = new Set();
+    for (const h of registry) {
+      if (!h?.name || h.slug === 'unsigned-custom') continue;
+      const key = h.name.toLowerCase();
+      seen.add(key);
+      const match =
+        legacyByName.get(key) ||
+        (h.aliases || []).map((a) => legacyByName.get(String(a).toLowerCase())).find(Boolean);
+      const aliasStr = Array.isArray(h.aliases) && h.aliases.length ? `Aliases: ${h.aliases.join(', ')}` : '';
+      const subBits = [h.country, h.is_jeweler_watchmaker ? 'Jeweler-Watchmaker' : '', match?.activePeriod || ''].filter(Boolean);
+      merged.push({
+        name: h.name,
+        activePeriod: subBits.join(' · '),
+        hallmarkNotes: [match?.hallmarkNotes || '', h.note || '', aliasStr].filter(Boolean).join(' — ') || 'Auction-grade signed house.',
+        aliases: h.aliases || [],
+      });
+    }
+    for (const h of legacy) {
+      if (!seen.has(String(h.name || '').toLowerCase())) {
+        merged.push({ ...h, aliases: [] });
+      }
+    }
+    return merged;
+  }
+
   function render() {
     const q = searchQuery.trim().toLowerCase();
+    const allHouses = getMergedHouses();
     const stamps = (data.gemstones.purityStamps || []).filter(
       (s) =>
         !q ||
@@ -19,12 +53,13 @@ export function createHallmarkDecoder({ modalEl, bodyEl, closeBtn, data, onSelec
         s.note.toLowerCase().includes(q)
     );
 
-    const houses = (data.gemstones.signedHouses || []).filter(
+    const houses = allHouses.filter(
       (h) =>
         !q ||
         h.name.toLowerCase().includes(q) ||
-        h.hallmarkNotes.toLowerCase().includes(q) ||
-        h.activePeriod.toLowerCase().includes(q)
+        (h.hallmarkNotes || '').toLowerCase().includes(q) ||
+        (h.activePeriod || '').toLowerCase().includes(q) ||
+        (h.aliases || []).some((a) => String(a).toLowerCase().includes(q))
     );
 
     bodyEl.innerHTML = `
@@ -34,7 +69,7 @@ export function createHallmarkDecoder({ modalEl, bodyEl, closeBtn, data, onSelec
             Metal Purity Stamps (${data.gemstones.purityStamps.length})
           </button>
           <button type="button" class="btn btn-sm ${activeTab === 'houses' ? 'btn-primary' : ''}" data-decoder-tab="houses">
-            Signed Jewelry Houses (${data.gemstones.signedHouses.length})
+            Signed Jewelry Houses (${allHouses.length})
           </button>
         </div>
         <input

@@ -101,8 +101,8 @@ function matchCategoryOption(stoneType, color, isTrade) {
   if (s.includes('pearl')) {
     return isTrade ? 'Natural / Cultured Pearls' : 'Pearls';
   }
-  if (s.includes('watch')) {
-    return isTrade ? 'Watch' : 'Luxury Watch';
+  if (s.includes('watch') || s.includes('timepiece')) {
+    return 'Timepieces / Watches';
   }
   return 'Colored Gemstone';
 }

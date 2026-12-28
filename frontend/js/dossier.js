@@ -105,7 +105,7 @@ export function computeCompleteness(state) {
   } else if (state.mode === 'retail-buy') {
     checks.push(
       Boolean(item0.category),
-      Boolean(item0.speciesOrVariety || item0.shapeOrCut || item0.itemType || item0.notes),
+      Boolean(item0.speciesOrVariety || item0.shapeOrCut || item0.itemType || item0.watchBrand || item0.signedHouse || item0.notes),
       Boolean(state.commercial.budgetOrTarget),
       Boolean(state.commercial.timelineOrUrgency || state.commercial.occasionOrGoal),
       Boolean(getDisplayClientName(state)),
@@ -114,8 +114,8 @@ export function computeCompleteness(state) {
   } else if (state.mode === 'retail-sell' || state.mode === 'estate') {
     checks.push(
       Boolean(state.commercial.submissionType),
-      Boolean(item0.category || item0.itemType),
-      Boolean(item0.laboratory || item0.originalBoxPapers),
+      Boolean(item0.category || item0.itemType || item0.watchBrand),
+      Boolean(item0.laboratory || item0.originalBoxPapers || item0.watchPapersStatus),
       Boolean(state.commercial.sellingGoal),
       Boolean(getDisplayClientName(state)),
       Boolean(state.client.email.trim())
@@ -123,7 +123,7 @@ export function computeCompleteness(state) {
   } else if (state.mode === 'trade-buy') {
     checks.push(
       Boolean(state.commercial.requestType),
-      Boolean(item0.category || item0.caratOrDimensions || state.commercial.rapidPasteText),
+      Boolean(item0.category || item0.caratOrDimensions || item0.watchBrand || state.commercial.rapidPasteText),
       Boolean(state.commercial.budgetOrTarget || state.commercial.timelineOrUrgency),
       Boolean(getDisplayClientName(state)),
       Boolean(state.client.company.trim()),
@@ -132,7 +132,7 @@ export function computeCompleteness(state) {
   } else if (state.mode === 'trade-sell') {
     checks.push(
       Boolean(state.commercial.offerType),
-      Boolean(item0.category || item0.pieceCountOrGrossWeight || state.commercial.rapidPasteText),
+      Boolean(item0.category || item0.pieceCountOrGrossWeight || item0.watchBrand || state.commercial.rapidPasteText),
       Boolean(state.commercial.askingTerms || state.commercial.memoAvailable),
       Boolean(getDisplayClientName(state)),
       Boolean(state.client.company.trim()),
@@ -190,12 +190,53 @@ export function buildDossierPayload(state, data) {
         metal: item.metal,
         hallmarks: item.hallmarks,
         signedHouse: item.signedHouse,
+        attributionStatus: item.attributionStatus || '',
+        retailerDoubleSigned: item.retailerDoubleSigned || '',
+        designerSubLine: item.designerSubLine || '',
         eraOrPeriod: item.eraOrPeriod,
         dateOfPurchase: item.dateOfPurchase,
         purchasePrice: item.purchasePrice,
         condition: item.condition,
         pieceCountOrGrossWeight: item.pieceCountOrGrossWeight,
       },
+      ...(item.timepieceType ||
+      item.watchBrand ||
+      item.watchModel ||
+      item.watchRefNumber ||
+      item.watchCaseSerial ||
+      item.watchYearCirca ||
+      item.watchCaseMaterial ||
+      item.watchDiameterMm ||
+      item.watchMovementCaliber ||
+      item.watchComplications ||
+      item.watchCaseBraceletMaker ||
+      item.watchGemSettingStatus ||
+      item.watchBoxStatus ||
+      item.watchPapersStatus ||
+      item.watchRunningStatus ||
+      item.category === 'Timepieces / Watches'
+        ? {
+            timepiece: {
+              timepieceType: item.timepieceType || '',
+              brand: item.watchBrand || '',
+              model: item.watchModel || '',
+              referenceNumber: item.watchRefNumber || '',
+              caseSerial: item.watchCaseSerial || '',
+              yearCirca: item.watchYearCirca || '',
+              retailerDoubleSigned: item.retailerDoubleSigned || '',
+              caseMaterial: item.watchCaseMaterial || '',
+              diameterMm: item.watchDiameterMm || '',
+              movementCaliber: item.watchMovementCaliber || '',
+              complications: item.watchComplications || '',
+              caseBraceletMaker: item.watchCaseBraceletMaker || '',
+              gemSettingStatus: item.watchGemSettingStatus || '',
+              boxStatus: item.watchBoxStatus || '',
+              papersStatus: item.watchPapersStatus || '',
+              runningStatus: item.watchRunningStatus || '',
+              documentationProvenance: 'client_supplied_unverified',
+            },
+          }
+        : {}),
       labReport: {
         laboratory: item.laboratory,
         reportNumber: item.reportNumber,
@@ -388,8 +429,22 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
       ['Treatment / Disclosure', it.gemstone.treatmentStatus],
       ['Metal', it.jewelry.metal],
       ['Hallmarks / Stamps', it.jewelry.hallmarks],
-      ['Signed House / Brand', it.jewelry.signedHouse],
+      ['Signed House / Maker', it.jewelry.signedHouse],
+      ['Attribution / Mark Status', it.jewelry.attributionStatus],
+      ['Retailer / Double-Signed', it.jewelry.retailerDoubleSigned],
+      ['Designer / Sub-Line', it.jewelry.designerSubLine],
       ['Era / Provenance', it.jewelry.eraOrPeriod],
+      ['Timepiece Type', it.timepiece?.timepieceType],
+      ['Watch Brand / Model', [it.timepiece?.brand, it.timepiece?.model].filter(Boolean).join(' · ')],
+      ['Ref. / Case Serial', [it.timepiece?.referenceNumber ? `Ref. ${it.timepiece.referenceNumber}` : '', it.timepiece?.caseSerial ? `Serial: ${it.timepiece.caseSerial}` : ''].filter(Boolean).join(' · ')],
+      ['Year / Circa', it.timepiece?.yearCirca],
+      ['Case Material / Size', [it.timepiece?.caseMaterial, it.timepiece?.diameterMm].filter(Boolean).join(' · ')],
+      ['Movement / Caliber', it.timepiece?.movementCaliber],
+      ['Complications', it.timepiece?.complications],
+      ['Case / Bracelet Maker', it.timepiece?.caseBraceletMaker],
+      ['Gem-Setting Status', it.timepiece?.gemSettingStatus],
+      ['Watch Box / Papers', [it.timepiece?.boxStatus, it.timepiece?.papersStatus ? `${it.timepiece.papersStatus} (client-supplied unverified)` : ''].filter(Boolean).join(' · ')],
+      ['Running Status', it.timepiece?.runningStatus],
       ['Purchase Date', it.jewelry.dateOfPurchase],
       ['Purchase Price', it.jewelry.purchasePrice],
       ['Condition', it.jewelry.condition],
@@ -566,7 +621,17 @@ export function renderDossierCard(containerEl, state, data) {
         ['Treatment', it.gemstone.treatmentStatus],
         ['Metal', it.jewelry.metal],
         ['Hallmarks', it.jewelry.hallmarks],
-        ['Signed / Era', [it.jewelry.signedHouse, it.jewelry.eraOrPeriod].filter(Boolean).join(' · ')],
+        ['Signed House', [it.jewelry.signedHouse, it.jewelry.attributionStatus ? `(${it.jewelry.attributionStatus})` : ''].filter(Boolean).join(' ')],
+        ['Double-Signed / Sub-Line', [it.jewelry.retailerDoubleSigned ? `Retailer: ${it.jewelry.retailerDoubleSigned}` : '', it.jewelry.designerSubLine].filter(Boolean).join(' · ')],
+        ['Era', it.jewelry.eraOrPeriod],
+        ['Timepiece', [it.timepiece?.timepieceType, it.timepiece?.brand, it.timepiece?.model].filter(Boolean).join(' · ')],
+        ['Ref. / Serial / Year', [it.timepiece?.referenceNumber ? `Ref. ${it.timepiece.referenceNumber}` : '', it.timepiece?.caseSerial ? `Case #${it.timepiece.caseSerial}` : '', it.timepiece?.yearCirca].filter(Boolean).join(' · ')],
+        ['Case / Caliber', [it.timepiece?.caseMaterial, it.timepiece?.diameterMm, it.timepiece?.movementCaliber].filter(Boolean).join(' · ')],
+        ['Complications', it.timepiece?.complications],
+        ['Case / Bracelet Maker', it.timepiece?.caseBraceletMaker],
+        ['Gem-Setting', it.timepiece?.gemSettingStatus],
+        ['Box / Papers', [it.timepiece?.boxStatus, it.timepiece?.papersStatus].filter(Boolean).join(' · ')],
+        ['Running', it.timepiece?.runningStatus],
         ['Condition', it.jewelry.condition],
         [
           'Lab Report',
@@ -588,11 +653,18 @@ export function renderDossierCard(containerEl, state, data) {
             <span>Preliminary AI extraction — please verify every field against the original report. Physical inspection and independent lab verification by Rayan Gems Inc. are always required; zero binding online valuations.</span>
           </div>`
         : '';
+      const watchDocsBadge = it.timepiece?.papersStatus
+        ? `<div class="ocr-provenance-badge" style="margin-top:0.55rem;">
+            <span class="ocr-provenance-tag">client_supplied_unverified</span>
+            <span>Watch warranty cards, service records, and archive extracts are unverified client-supplied reference documents; authenticity and gem-setting status require physical inspection by Rayan Gems Inc.</span>
+          </div>`
+        : '';
       return `
         <div class="dossier-section">
           <h4>${payload.items.length > 1 ? `Piece ${it.itemIndex} of ${payload.items.length}` : 'Item Specification'}</h4>
           ${kv}
           ${ocrBadge}
+          ${watchDocsBadge}
         </div>
       `;
     })
