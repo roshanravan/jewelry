@@ -1300,6 +1300,7 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
         ['Timepiece Type / Brand / Model', [t.timepieceType, t.brand, t.model].filter(Boolean).join(' · ')],
         ['Watch Ref. / Serial / Year', [t.referenceNumber ? `Ref. ${t.referenceNumber}` : '', t.caseSerial ? `Serial: ${t.caseSerial}` : '', t.yearCirca].filter(Boolean).join(' · ')],
         ['Watch Case / Size / Caliber', [t.caseMaterial, t.diameterMm, t.movementCaliber].filter(Boolean).join(' · ')],
+        ['Watch Dial Finish', t.dialFinish],
         ['Watch Complications / Maker', [t.complications, t.caseBraceletMaker ? `Maker: ${t.caseBraceletMaker}` : ''].filter(Boolean).join(' · ')],
         ['Watch Gem-Setting Status', t.gemSettingStatus],
         ['Watch Box / Papers / Running', [t.boxStatus, t.papersStatus ? `${t.papersStatus} (client_supplied_unverified)` : '', t.runningStatus].filter(Boolean).join(' · ')],

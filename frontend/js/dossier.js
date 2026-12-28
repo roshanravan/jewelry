@@ -32,6 +32,17 @@ function cleanEntries(pairs) {
 }
 
 /**
+ * Resolves any dropdown set to "Other" or "OTHER" using its verbatim user-entered fallback.
+ * Never mutates shared-gem-brain; records client-entered text directly into the Case Dossier.
+ */
+export function resolveOtherValue(value, otherText) {
+  const v = String(value ?? '').trim();
+  const custom = String(otherText ?? '').trim();
+  if ((v === 'Other' || v === 'OTHER') && custom) return custom;
+  return v;
+}
+
+/**
  * Strips duplicate Measurements / Table / Depth / Report Date / Inscription(s)
  * segments from Dossier Notes when those values already render in dedicated rows,
  * while preserving Girdle, Culet, Shape, and custom user notes.
@@ -154,14 +165,23 @@ export function buildDossierPayload(state, data) {
 
   const items = state.items.map((item, idx) => {
     const evalResult = evaluateItemInsights(item, state.mode, data);
+    const ov = item.otherValues || {};
+    const r = (key, fallbackKey = null) =>
+      resolveOtherValue(item[key], fallbackKey ? item[fallbackKey] : ov[key]);
+
+    const resolvedLab =
+      item.laboratory === 'OTHER' && String(ov.laboratory || '').trim()
+        ? `Other / Unlisted Lab: ${String(ov.laboratory).trim()}`
+        : item.laboratory;
+
     return {
       itemIndex: idx + 1,
       kind: item.kind || 'jewelry',
-      category: item.category || '',
+      category: r('category'),
       itemType: item.itemType === 'Other' && item.itemTypeOther ? `Other: ${item.itemTypeOther}` : item.itemType,
       gemstone: {
-        speciesOrVariety: item.speciesOrVariety === 'Other' ? item.speciesOther : item.speciesOrVariety,
-        shapeOrCut: item.shapeOrCut,
+        speciesOrVariety: r('speciesOrVariety', 'speciesOther'),
+        shapeOrCut: r('shapeOrCut'),
         caratOrDimensions: item.caratOrDimensions,
         measurements: item.ocrMeasurements || '',
         tablePct: item.ocrTablePct || '',
@@ -170,15 +190,15 @@ export function buildDossierPayload(state, data) {
         symmetry: item.ocrSymmetry || '',
         girdle: item.ocrGirdle || '',
         culet: item.ocrCulet || '',
-        color: item.color,
-        clarity: item.clarity,
+        color: r('color'),
+        clarity: r('clarity'),
         cutGrade: item.cutGrade,
         fluorescence: item.fluorescence,
-        naturalOrLab: item.naturalOrLab,
-        fancyIntensity: item.fancyIntensity,
-        fancyHue: item.fancyHue,
+        naturalOrLab: r('naturalOrLab'),
+        fancyIntensity: r('fancyIntensity'),
+        fancyHue: r('fancyHue'),
         originPreferenceOrClaim: item.originPreferenceOrClaim,
-        treatmentStatus: item.treatmentStatus,
+        treatmentStatus: r('treatmentStatus'),
         observationBasis:
           item.ocrExtracted || (item.laboratory && item.laboratory !== 'NONE')
             ? 'certificate_stated'
@@ -187,16 +207,16 @@ export function buildDossierPayload(state, data) {
         ocrPopulatedCount: Number(item.ocrPopulatedCount || 0),
       },
       jewelry: {
-        metal: item.metal,
+        metal: r('metal'),
         hallmarks: item.hallmarks,
         signedHouse: item.signedHouse,
-        attributionStatus: item.attributionStatus || '',
+        attributionStatus: r('attributionStatus'),
         retailerDoubleSigned: item.retailerDoubleSigned || '',
         designerSubLine: item.designerSubLine || '',
-        eraOrPeriod: item.eraOrPeriod,
+        eraOrPeriod: r('eraOrPeriod'),
         dateOfPurchase: item.dateOfPurchase,
         purchasePrice: item.purchasePrice,
-        condition: item.condition,
+        condition: r('condition'),
         pieceCountOrGrossWeight: item.pieceCountOrGrossWeight,
       },
       ...(item.timepieceType ||
@@ -206,6 +226,7 @@ export function buildDossierPayload(state, data) {
       item.watchCaseSerial ||
       item.watchYearCirca ||
       item.watchCaseMaterial ||
+      item.watchDialFinish ||
       item.watchDiameterMm ||
       item.watchMovementCaliber ||
       item.watchComplications ||
@@ -217,28 +238,29 @@ export function buildDossierPayload(state, data) {
       item.category === 'Timepieces / Watches'
         ? {
             timepiece: {
-              timepieceType: item.timepieceType || '',
+              timepieceType: r('timepieceType'),
               brand: item.watchBrand || '',
               model: item.watchModel || '',
               referenceNumber: item.watchRefNumber || '',
               caseSerial: item.watchCaseSerial || '',
               yearCirca: item.watchYearCirca || '',
               retailerDoubleSigned: item.retailerDoubleSigned || '',
-              caseMaterial: item.watchCaseMaterial || '',
+              caseMaterial: r('watchCaseMaterial'),
+              dialFinish: r('watchDialFinish'),
               diameterMm: item.watchDiameterMm || '',
               movementCaliber: item.watchMovementCaliber || '',
-              complications: item.watchComplications || '',
+              complications: r('watchComplications'),
               caseBraceletMaker: item.watchCaseBraceletMaker || '',
-              gemSettingStatus: item.watchGemSettingStatus || '',
-              boxStatus: item.watchBoxStatus || '',
-              papersStatus: item.watchPapersStatus || '',
-              runningStatus: item.watchRunningStatus || '',
+              gemSettingStatus: r('watchGemSettingStatus'),
+              boxStatus: r('watchBoxStatus'),
+              papersStatus: r('watchPapersStatus'),
+              runningStatus: r('watchRunningStatus'),
               documentationProvenance: 'client_supplied_unverified',
             },
           }
         : {}),
       labReport: {
-        laboratory: item.laboratory,
+        laboratory: resolvedLab,
         reportNumber: item.reportNumber,
         reportDate: item.reportDate || '',
         reportComments: item.ocrComments || '',
@@ -291,6 +313,9 @@ export function buildDossierPayload(state, data) {
     client: {
       ...state.client,
       fullName: getDisplayClientName(state),
+      role: resolveOtherValue(state.client.role, state.otherValues?.['client.role']),
+      tradeAffiliation: resolveOtherValue(state.client.tradeAffiliation, state.otherValues?.['client.tradeAffiliation']),
+      preferredChannel: resolveOtherValue(state.client.preferredChannel, state.otherValues?.['client.preferredChannel']),
     },
     appraisal: isAppraisal
       ? {
@@ -299,7 +324,13 @@ export function buildDossierPayload(state, data) {
           feeConfirmationAcknowledged,
         }
       : undefined,
-    commercial: { ...state.commercial },
+    commercial: {
+      ...state.commercial,
+      occasionOrGoal: resolveOtherValue(state.commercial.occasionOrGoal, state.otherValues?.['commercial.occasionOrGoal']),
+      timelineOrUrgency: resolveOtherValue(state.commercial.timelineOrUrgency, state.otherValues?.['commercial.timelineOrUrgency']),
+      logistics: resolveOtherValue(state.commercial.logistics, state.otherValues?.['commercial.logistics']),
+      memoAvailable: resolveOtherValue(state.commercial.memoAvailable, state.otherValues?.['commercial.memoAvailable']),
+    },
     items,
     attachments,
     generalNotes: state.generalNotes,
@@ -439,6 +470,7 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
       ['Ref. / Case Serial', [it.timepiece?.referenceNumber ? `Ref. ${it.timepiece.referenceNumber}` : '', it.timepiece?.caseSerial ? `Serial: ${it.timepiece.caseSerial}` : ''].filter(Boolean).join(' · ')],
       ['Year / Circa', it.timepiece?.yearCirca],
       ['Case Material / Size', [it.timepiece?.caseMaterial, it.timepiece?.diameterMm].filter(Boolean).join(' · ')],
+      ['Dial Finish', it.timepiece?.dialFinish],
       ['Movement / Caliber', it.timepiece?.movementCaliber],
       ['Complications', it.timepiece?.complications],
       ['Case / Bracelet Maker', it.timepiece?.caseBraceletMaker],
@@ -627,6 +659,7 @@ export function renderDossierCard(containerEl, state, data) {
         ['Timepiece', [it.timepiece?.timepieceType, it.timepiece?.brand, it.timepiece?.model].filter(Boolean).join(' · ')],
         ['Ref. / Serial / Year', [it.timepiece?.referenceNumber ? `Ref. ${it.timepiece.referenceNumber}` : '', it.timepiece?.caseSerial ? `Case #${it.timepiece.caseSerial}` : '', it.timepiece?.yearCirca].filter(Boolean).join(' · ')],
         ['Case / Caliber', [it.timepiece?.caseMaterial, it.timepiece?.diameterMm, it.timepiece?.movementCaliber].filter(Boolean).join(' · ')],
+        ['Dial Finish', it.timepiece?.dialFinish],
         ['Complications', it.timepiece?.complications],
         ['Case / Bracelet Maker', it.timepiece?.caseBraceletMaker],
         ['Gem-Setting', it.timepiece?.gemSettingStatus],

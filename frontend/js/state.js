@@ -124,6 +124,7 @@ export function createEmptyItem(index = 1) {
     watchCaseSerial: '',
     watchYearCirca: '',
     watchCaseMaterial: '',
+    watchDialFinish: '',
     watchDiameterMm: '',
     watchMovementCaliber: '',
     watchComplications: '',
@@ -132,6 +133,8 @@ export function createEmptyItem(index = 1) {
     watchBoxStatus: '',
     watchPapersStatus: '',
     watchRunningStatus: '',
+    // Verbatim free-text values for any dropdown set to "Other" / "OTHER"
+    otherValues: {},
     // Appraisal optional expander
     includeGemLabDetails: false,
     // Lab Report fields
@@ -215,6 +218,8 @@ export function createInitialState(mode = null) {
       rapidPasteText: '',
     },
     items: [createEmptyItem(1)],
+    // Verbatim free-text values for client/commercial dropdowns set to "Other"
+    otherValues: {},
     generalNotes: '',
     // Attachments held in memory (File/Blob objects cannot serialize into sessionStorage)
     attachments: [],
@@ -252,6 +257,14 @@ export function loadDraft() {
     parsed.attachments = [];
     if (!Array.isArray(parsed.items) || parsed.items.length === 0) {
       parsed.items = [createEmptyItem(1)];
+    } else {
+      parsed.items = parsed.items.map((it) => ({
+        ...it,
+        otherValues: it && typeof it.otherValues === 'object' && it.otherValues ? it.otherValues : {},
+      }));
+    }
+    if (!parsed.otherValues || typeof parsed.otherValues !== 'object') {
+      parsed.otherValues = {};
     }
     if (!parsed.appraisal || typeof parsed.appraisal !== 'object') {
       parsed.appraisal = {

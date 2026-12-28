@@ -28,6 +28,11 @@
     "Meister",
     "Türler"
   ],
+  "artist_jewelry": [
+    "Alexander Calder",
+    "Salvador Dalí",
+    "Pablo Picasso"
+  ],
   "houses": [
     { "name": "Unsigned / Custom", "slug": "unsigned-custom", "segment": "core_place_vendome_fifth_ave", "country": "International", "aliases": ["Unsigned", "Custom", "Bespoke", "Unmarked"], "is_jeweler_watchmaker": false },
     { "name": "Cartier", "slug": "cartier", "segment": "core_place_vendome_fifth_ave", "country": "France", "aliases": ["Cartier Paris", "Cartier London", "Cartier New York", "JC"], "is_jeweler_watchmaker": true },
@@ -77,6 +82,7 @@
     { "name": "Ghiso", "slug": "ghiso", "segment": "french_heritage_art_deco_retro", "country": "France", "aliases": ["Maison Ghiso", "Ghiso Paris"], "is_jeweler_watchmaker": false },
     { "name": "Jean Mahie", "slug": "jean-mahie", "segment": "french_heritage_art_deco_retro", "country": "France", "aliases": ["Mahie", "Jacline & Jean Mazard"], "is_jeweler_watchmaker": false },
     { "name": "John Rubel / Rubel Frères", "slug": "john-rubel-rubel-freres", "segment": "french_heritage_art_deco_retro", "country": "France / United States", "aliases": ["Rubel", "John Rubel", "Rubel Frères", "Rubel Freres"], "is_jeweler_watchmaker": false },
+    { "name": "M. Gérard", "slug": "m-gerard", "segment": "french_heritage_art_deco_retro", "country": "France", "aliases": ["M. Gerard", "Gérard", "Gerard", "Louis Gérard"], "is_jeweler_watchmaker": false, "note": "French Heritage/Vintage maison (closed 1991); maker's mark André Vassort" },
 
     { "name": "Alexandre Reza", "slug": "alexandre-reza", "segment": "french_contemporary_couture", "country": "France", "aliases": ["Reza", "A. Reza"], "is_jeweler_watchmaker": false },
     { "name": "Boghossian", "slug": "boghossian", "segment": "french_contemporary_couture", "country": "Switzerland / Belgium", "aliases": ["Bogh-Art", "Maison Boghossian"], "is_jeweler_watchmaker": false },
@@ -190,6 +196,10 @@
     { "name": "Mikimoto", "slug": "mikimoto", "segment": "asian_museum_contemporary", "country": "Japan", "aliases": ["K. Mikimoto", "Mikimoto Tokyo"], "is_jeweler_watchmaker": false },
     { "name": "Tasaki", "slug": "tasaki", "segment": "asian_museum_contemporary", "country": "Japan", "aliases": ["Tasaki Shinju"], "is_jeweler_watchmaker": false },
     { "name": "Gimel", "slug": "gimel", "segment": "asian_museum_contemporary", "country": "Japan", "aliases": ["Gimel Japan", "Kaoru Kay Akihara"], "is_jeweler_watchmaker": false },
-    { "name": "Amrapali", "slug": "amrapali", "segment": "asian_museum_contemporary", "country": "India", "aliases": ["Amrapali Jaipur"], "is_jeweler_watchmaker": false }
+    { "name": "Amrapali", "slug": "amrapali", "segment": "asian_museum_contemporary", "country": "India", "aliases": ["Amrapali Jaipur"], "is_jeweler_watchmaker": false },
+
+    { "name": "Alexander Calder", "slug": "alexander-calder", "segment": "artist_jewelry", "country": "United States", "aliases": ["Calder"], "is_jeweler_watchmaker": false },
+    { "name": "Salvador Dalí", "slug": "salvador-dali", "segment": "artist_jewelry", "country": "Spain", "aliases": ["Salvador Dali", "Dalí", "Dali"], "is_jeweler_watchmaker": false },
+    { "name": "Pablo Picasso", "slug": "pablo-picasso", "segment": "artist_jewelry", "country": "Spain / France", "aliases": ["Picasso"], "is_jeweler_watchmaker": false }
   ]
 }

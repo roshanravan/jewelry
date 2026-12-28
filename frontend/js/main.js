@@ -135,9 +135,42 @@ function setUrlMode(mode, { replace = false } = {}) {
 }
 
 /* ---------- State Path Helpers ---------- */
+function getFieldByPath(path) {
+  if (path === 'hpWebsite') return STATE.hpWebsite;
+  if (path.startsWith('item.otherValues.')) {
+    const subKey = path.slice('item.otherValues.'.length);
+    const active = STATE.items[STATE.activeItemIndex];
+    return active?.otherValues?.[subKey] || '';
+  }
+  if (path.startsWith('otherValues.')) {
+    const subKey = path.slice('otherValues.'.length);
+    return STATE.otherValues?.[subKey] || '';
+  }
+  const [root, key] = path.split('.');
+  if (root === 'item') return STATE.items[STATE.activeItemIndex]?.[key] || '';
+  return STATE[root]?.[key] || '';
+}
+
 function setFieldByPath(path, value) {
   if (path === 'hpWebsite') {
     STATE.hpWebsite = value;
+    return;
+  }
+  if (path.startsWith('item.otherValues.')) {
+    const subKey = path.slice('item.otherValues.'.length);
+    const active = STATE.items[STATE.activeItemIndex];
+    if (active) {
+      if (!active.otherValues || typeof active.otherValues !== 'object') active.otherValues = {};
+      active.otherValues[subKey] = value;
+    }
+    if (CONCIERGE_CONFIG.FEATURES.enableDraftAutosave) saveDraft(STATE);
+    return;
+  }
+  if (path.startsWith('otherValues.')) {
+    const subKey = path.slice('otherValues.'.length);
+    if (!STATE.otherValues || typeof STATE.otherValues !== 'object') STATE.otherValues = {};
+    STATE.otherValues[subKey] = value;
+    if (CONCIERGE_CONFIG.FEATURES.enableDraftAutosave) saveDraft(STATE);
     return;
   }
   const [root, key] = path.split('.');
@@ -300,10 +333,13 @@ function bindIntakeEvents() {
     const path = el.dataset.bind;
     const isSelect = el.tagName === 'SELECT';
     el.addEventListener(isSelect ? 'change' : 'input', (e) => {
-      setFieldByPath(path, e.target.value);
+      const prevVal = getFieldByPath(path);
+      const nextVal = e.target.value;
+      setFieldByPath(path, nextVal);
       refreshLiveDossier();
 
-      // Re-render current step when a field triggers conditional reveals or dynamic insights
+      // Re-render current step when a field triggers conditional reveals, dynamic insights,
+      // or toggles any dropdown into/out of "Other" / "OTHER" free-text mode
       const structuralFields = new Set([
         'item.itemType',
         'item.speciesOrVariety',
@@ -311,7 +347,10 @@ function bindIntakeEvents() {
         'item.treatmentStatus',
         'item.category',
       ]);
-      if (structuralFields.has(path)) {
+      const toggledOther =
+        isSelect &&
+        (nextVal === 'Other' || nextVal === 'OTHER' || prevVal === 'Other' || prevVal === 'OTHER');
+      if (structuralFields.has(path) || toggledOther) {
         renderWorkspace();
       }
     });

@@ -19,7 +19,7 @@ import {
   resetSharedBrainCacheForTests,
 } from '../backend/lib/shared-brain.js';
 import { createInitialState } from '../frontend/js/state.js';
-import { renderActiveStep, isWatchItem } from '../frontend/js/flows.js';
+import { renderActiveStep, isWatchItem, getStepsForMode } from '../frontend/js/flows.js';
 import { renderDossierCard, formatDossierText, buildDossierPayload } from '../frontend/js/dossier.js';
 
 const FRONTEND_DATA = {
@@ -98,6 +98,18 @@ test('signed-houses.json has unique slugs, required schema fields, jeweler-watch
   assert.equal(findByAlias('Lalaounis')?.name, 'Ilias Lalaounis');
   assert.equal(findByAlias('Gaillard')?.name, 'Lucien Gaillard');
   assert.equal(findByAlias('Gautrait')?.name, 'Lucien Gautrait');
+  assert.equal(findByAlias('M. Gerard')?.name, 'M. Gérard');
+  assert.equal(findByAlias('Gérard')?.name, 'M. Gérard');
+  assert.match(findByAlias('M. Gérard')?.note || '', /André Vassort/i);
+  assert.match(findByAlias('M. Gérard')?.note || '', /1991/);
+
+  // Artist Jewelry group
+  assert.deepEqual(SIGNED_HOUSES.artist_jewelry, ['Alexander Calder', 'Salvador Dalí', 'Pablo Picasso']);
+  for (const artist of ['Alexander Calder', 'Salvador Dalí', 'Pablo Picasso']) {
+    const entry = SIGNED_HOUSES.houses.find((h) => h.name === artist);
+    assert.ok(entry, `${artist} must exist in signed-houses.json`);
+    assert.equal(entry.segment, 'artist_jewelry');
+  }
 
   // Jeweler-watchmaker crossovers
   for (const crossover of ['Cartier', 'Van Cleef & Arpels', 'Bulgari (Bvlgari)', 'Piaget', 'Chopard', 'Gucci', 'Hermès', 'Verger Frères', 'Gübelin']) {
@@ -160,6 +172,8 @@ test('watch-brands.json has unique slugs, all 6 segments, jeweler-watchmaker fla
     'Minerva',
     'Verger Frères',
     'Thomas Tompion',
+    'Louis Cottier',
+    'David Ramsay',
     'Cartier',
   ]) {
     assert.ok(
@@ -175,10 +189,15 @@ test('watch-brands.json has unique slugs, all 6 segments, jeweler-watchmaker fla
     assert.equal(b.is_jeweler_watchmaker, true, `${b.name} must have is_jeweler_watchmaker: true`);
   }
 
-  assert.deepEqual(WATCH_BRANDS.notable_casemakers_and_bracelets, [
+  assert.deepEqual(WATCH_BRANDS.notable_case_and_dial_makers, [
     'Jean-Pierre Hagmann (JPH)',
     'François Borgel (FB)',
     'Gay Frères (GF)',
+    'Antoine Gerlach (Key #4)',
+    'Georges Croisier (Key #5)',
+    'Markowski (Key #8)',
+    'Edouard Wenger',
+    'Stern Frères (Dial Maker)',
   ]);
   assert.ok(WATCH_BRANDS.double_signed_watch_retailers.includes('Gobbi Milano'));
   assert.ok(WATCH_BRANDS.double_signed_watch_retailers.includes('Gondolo & Labouriau'));
@@ -370,4 +389,115 @@ test('Watch intake & Digital Case Dossier support Patek 3940 double-signed + Car
     assert.ok(html.includes('Timepiece / Horological Specifications'), `${mode}: watch specs panel must render`);
     assert.ok(html.includes(`value="${brand}"`), `${mode}: brand "${brand}" preserved verbatim`);
   }
+});
+
+test('Every <select> across all intake modes offers Other (specify) and records verbatim values into the Digital Case Dossier without mutating shared-gem-brain', () => {
+  const snapshots = [];
+
+  // Render every step across all 6 modes (plus category sub-views & Rapid Sheet)
+  for (const mode of ['retail-buy', 'retail-sell', 'estate', 'trade-buy', 'trade-sell', 'appraisal']) {
+    const steps = getStepsForMode(mode);
+    for (let s = 0; s < steps.length; s++) {
+      const st = createInitialState(mode);
+      st.stepIndex = s;
+      if (mode === 'appraisal') st.items[0].includeGemLabDetails = true;
+      snapshots.push({ label: `${mode}:step${s}`, html: renderActiveStep(st, FRONTEND_DATA, { ocrEnabled: true }) });
+    }
+  }
+  for (const cat of ['Natural Diamond', 'Fancy Color Diamond', 'Colored Gemstone', 'Pearls', 'Fine / Signed Jewelry', 'Timepieces / Watches']) {
+    const st = createInitialState('retail-buy');
+    st.stepIndex = 1;
+    st.items[0].category = cat;
+    snapshots.push({ label: `retail-buy:${cat}`, html: renderActiveStep(st, FRONTEND_DATA) });
+  }
+  for (const mode of ['trade-buy', 'trade-sell']) {
+    for (const cat of ['Signed / Estate Jewelry', 'Timepieces / Watches']) {
+      const st = createInitialState(mode);
+      st.layout = 'rapid';
+      st.items[0].category = cat;
+      snapshots.push({ label: `${mode}:rapid:${cat}`, html: renderActiveStep(st, FRONTEND_DATA, { ocrEnabled: true }) });
+    }
+  }
+
+  let totalSelectsChecked = 0;
+  for (const { label, html } of snapshots) {
+    const matches = [...html.matchAll(/<select\b[^>]*>([\s\S]*?)<\/select>/gi)];
+    for (const m of matches) {
+      totalSelectsChecked++;
+      const inner = m[1];
+      assert.ok(
+        /value="(?:Other|OTHER)"/.test(inner),
+        `${label}: every <select> must include an Other / OTHER fallback option. Got: ${m[0].slice(0, 140)}`
+      );
+    }
+  }
+  assert.ok(totalSelectsChecked >= 60, `Expected >=60 dropdowns audited across all flows, checked ${totalSelectsChecked}`);
+
+  // Verify free-text "Other (specify)" inputs render & flow verbatim into Dossier for
+  // Case Material, Complications, Dial Finish, Era, Attribution, Metal, Treatment, and Laboratory
+  const stWatch = createInitialState('trade-sell');
+  stWatch.stepIndex = 1;
+  const w = stWatch.items[0];
+  w.category = 'Timepieces / Watches';
+  w.watchBrand = 'Louis Cottier';
+  w.watchCaseMaterial = 'Other';
+  w.watchDialFinish = 'Other';
+  w.watchComplications = 'Other';
+  w.watchCaseBraceletMaker = 'Stern Frères (Dial Maker)';
+  w.otherValues = {
+    watchCaseMaterial: 'Palladium / Enamel Cloisonné',
+    watchDialFinish: 'Champlevé World Time Map Enamel',
+    watchComplications: 'Heures Universelles + Jump Hour',
+  };
+
+  const watchOtherHtml = renderActiveStep(stWatch, FRONTEND_DATA);
+  assert.ok(watchOtherHtml.includes('data-bind="item.otherValues.watchCaseMaterial"'));
+  assert.ok(watchOtherHtml.includes('data-bind="item.otherValues.watchDialFinish"'));
+  assert.ok(watchOtherHtml.includes('data-bind="item.otherValues.watchComplications"'));
+  assert.ok(watchOtherHtml.includes('Antoine Gerlach (Key #4)'));
+  assert.ok(watchOtherHtml.includes('Stern Frères (Dial Maker)'));
+
+  globalThis.window = { location: { href: 'https://roshanravan.omg.lol/jewelry/?mode=trade-sell' } };
+  globalThis.document = { getElementById: () => null };
+  const watchDossier = { innerHTML: '' };
+  renderDossierCard(watchDossier, stWatch, FRONTEND_DATA);
+  assert.ok(watchDossier.innerHTML.includes('Palladium / Enamel Cloisonné'));
+  assert.ok(watchDossier.innerHTML.includes('Champlevé World Time Map Enamel'));
+  assert.ok(watchDossier.innerHTML.includes('Heures Universelles + Jump Hour'));
+
+  const stJewel = createInitialState('retail-sell');
+  stJewel.stepIndex = 1;
+  const j = stJewel.items[0];
+  j.category = 'Fine / Signed Jewelry';
+  j.signedHouse = 'M. Gérard';
+  j.metal = 'Other';
+  j.eraOrPeriod = 'Other';
+  j.attributionStatus = 'Other';
+  j.treatmentStatus = 'Other';
+  j.laboratory = 'OTHER';
+  j.otherValues = {
+    metal: '22K High-Karat Granulated Gold',
+    eraOrPeriod: 'Belle Époque / 1905 Transitional',
+    attributionStatus: 'Workshop Punch — André Vassort',
+    treatmentStatus: 'Natural Unheated — Vintage Foil-Back',
+    laboratory: 'AIGS Bangkok',
+  };
+
+  const jewelHtml = renderActiveStep(stJewel, FRONTEND_DATA);
+  assert.ok(jewelHtml.includes('data-bind="item.otherValues.metal"'));
+  assert.ok(jewelHtml.includes('data-bind="item.otherValues.eraOrPeriod"'));
+  assert.ok(jewelHtml.includes('data-bind="item.otherValues.attributionStatus"'));
+  assert.ok(jewelHtml.includes('data-bind="item.otherValues.treatmentStatus"'));
+
+  const jewelPayload = buildDossierPayload(stJewel, FRONTEND_DATA);
+  assert.equal(jewelPayload.items[0].jewelry.metal, '22K High-Karat Granulated Gold');
+  assert.equal(jewelPayload.items[0].jewelry.eraOrPeriod, 'Belle Époque / 1905 Transitional');
+  assert.equal(jewelPayload.items[0].jewelry.attributionStatus, 'Workshop Punch — André Vassort');
+  assert.equal(jewelPayload.items[0].gemstone.treatmentStatus, 'Natural Unheated — Vintage Foil-Back');
+  assert.equal(jewelPayload.items[0].labReport.laboratory, 'Other / Unlisted Lab: AIGS Bangkok');
+
+  const jewelDossierText = formatDossierText(stJewel, FRONTEND_DATA);
+  assert.ok(jewelDossierText.includes('Metal: 22K High-Karat Granulated Gold'));
+  assert.ok(jewelDossierText.includes('Attribution / Mark Status: Workshop Punch — André Vassort'));
+  assert.ok(jewelDossierText.includes('Other / Unlisted Lab: AIGS Bangkok'));
 });

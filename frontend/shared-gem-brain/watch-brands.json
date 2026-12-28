@@ -31,10 +31,15 @@
     "Shreve, Crump & Low",
     "Black, Starr & Frost"
   ],
-  "notable_casemakers_and_bracelets": [
+  "notable_case_and_dial_makers": [
     "Jean-Pierre Hagmann (JPH)",
     "François Borgel (FB)",
-    "Gay Frères (GF)"
+    "Gay Frères (GF)",
+    "Antoine Gerlach (Key #4)",
+    "Georges Croisier (Key #5)",
+    "Markowski (Key #8)",
+    "Edouard Wenger",
+    "Stern Frères (Dial Maker)"
   ],
   "brands": [
     { "name": "Patek Philippe", "slug": "patek-philippe", "segment": "holy_trinity_haute_horlogerie", "country": "Switzerland", "aliases": ["Patek", "PP", "Patek Philippe & Cie"], "is_jeweler_watchmaker": false },
@@ -246,6 +251,8 @@
     { "name": "Gübelin", "slug": "gubelin", "segment": "historic_pocket_watch_enamel_chronometer", "country": "Switzerland", "aliases": ["Gubelin", "E. Gübelin"], "is_jeweler_watchmaker": true },
     { "name": "Beyer", "slug": "beyer", "segment": "historic_pocket_watch_enamel_chronometer", "country": "Switzerland", "aliases": ["Beyer Chronometrie", "Beyer Zürich"], "is_jeweler_watchmaker": false },
     { "name": "Agassiz", "slug": "agassiz", "segment": "historic_pocket_watch_enamel_chronometer", "country": "Switzerland", "aliases": ["Agassiz Watch Co."], "is_jeweler_watchmaker": false },
-    { "name": "C.H. Meylan", "slug": "ch-meylan", "segment": "historic_pocket_watch_enamel_chronometer", "country": "Switzerland", "aliases": ["Meylan Brassus"], "is_jeweler_watchmaker": false }
+    { "name": "C.H. Meylan", "slug": "ch-meylan", "segment": "historic_pocket_watch_enamel_chronometer", "country": "Switzerland", "aliases": ["Meylan Brassus"], "is_jeweler_watchmaker": false },
+    { "name": "Louis Cottier", "slug": "louis-cottier", "segment": "historic_pocket_watch_enamel_chronometer", "country": "Switzerland", "aliases": ["Cottier", "Heures Universelles"], "is_jeweler_watchmaker": false, "note": "Historic/Independent World Time pioneer" },
+    { "name": "David Ramsay", "slug": "david-ramsay", "segment": "historic_pocket_watch_enamel_chronometer", "country": "United Kingdom / Scotland", "aliases": ["Ramsay"], "is_jeweler_watchmaker": false, "note": "Historic English/Scottish Pocket Watchmaker" }
   ]
 }

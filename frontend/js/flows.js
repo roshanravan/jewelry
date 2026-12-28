@@ -36,7 +36,7 @@ export function isWatchItem(item) {
   return Boolean(item.watchBrand || item.timepieceType || item.watchRefNumber);
 }
 
-function renderSignedJewelryFields(item, data, { idPrefix = 'sg' } = {}) {
+function renderSignedJewelryFields(item, data, { idPrefix = 'sg', state = null } = {}) {
   const registry = data?.signedHouses || {};
   const houses =
     Array.isArray(registry.houses) && registry.houses.length
@@ -82,9 +82,14 @@ function renderSignedJewelryFields(item, data, { idPrefix = 'sg' } = {}) {
     </div>
     <div class="field">
       <label>Attribution / Mark Status</label>
-      <select class="select" data-bind="item.attributionStatus">
-        ${renderSelectOptions(attributionStatuses, item.attributionStatus, 'Select attribution status…')}
-      </select>
+      ${renderSelectWithOther(
+        state,
+        'item.attributionStatus',
+        attributionStatuses,
+        item.attributionStatus,
+        'Select attribution status…',
+        'Specify custom attribution / mark status verbatim…'
+      )}
     </div>
     <div class="field">
       <label>Retailer / Double-Signed (Optional)</label>
@@ -113,12 +118,16 @@ function renderSignedJewelryFields(item, data, { idPrefix = 'sg' } = {}) {
   `;
 }
 
-function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = true } = {}) {
+function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = true, state = null } = {}) {
   const wb = data?.watchBrands || {};
   const wt = data?.watchTaxonomy || {};
   const brands = Array.isArray(wb.brands) ? wb.brands : [];
   const doubleSigned = Array.isArray(wb.double_signed_watch_retailers) ? wb.double_signed_watch_retailers : [];
-  const casemakers = Array.isArray(wb.notable_casemakers_and_bracelets) ? wb.notable_casemakers_and_bracelets : [];
+  const casemakers = Array.isArray(wb.notable_case_and_dial_makers)
+    ? wb.notable_case_and_dial_makers
+    : Array.isArray(wb.notable_casemakers_and_bracelets)
+      ? wb.notable_casemakers_and_bracelets
+      : [];
 
   const types = Array.isArray(wt.timepiece_types) ? wt.timepiece_types : [
     'Wristwatch',
@@ -128,6 +137,7 @@ function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = tru
     'Desk / Table / Travel Clock',
   ];
   const caseMaterials = Array.isArray(wt.case_materials) ? wt.case_materials : [];
+  const dialFinishes = Array.isArray(wt.dial_materials_finishes) ? wt.dial_materials_finishes : [];
   const windingTypes = Array.isArray(wt.winding_types) ? wt.winding_types : [];
   const complications = Array.isArray(wt.complications) ? wt.complications : [];
   const gemSettings = Array.isArray(wt.gem_setting_statuses) ? wt.gem_setting_statuses : [
@@ -146,19 +156,16 @@ function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = tru
   const brandListId = `${idPrefix}WatchBrandsList`;
   const retailerListId = `${idPrefix}WatchDoubleSignedList`;
   const windingListId = `${idPrefix}WatchWindingList`;
-  const compListId = `${idPrefix}WatchCompList`;
   const caseMakerListId = `${idPrefix}WatchCasemakerList`;
 
   return `
     <div class="field span-2" style="margin-top:0.25rem; padding-top:0.65rem; border-top:1px solid var(--border-subtle, rgba(255,255,255,0.08));">
       <strong style="font-size:0.84rem; letter-spacing:0.04em; text-transform:uppercase; color:var(--accent);">Timepiece / Horological Specifications</strong>
-      <p class="field-hint" style="margin:0.2rem 0 0;">Search auction-house brands, GPHG/AHCI independents, and pocket watch masters—or enter any unlisted brand verbatim.</p>
+      <p class="field-hint" style="margin:0.2rem 0 0;">Search auction-house brands, GPHG/AHCI independents, and pocket watch masters—or select <strong>Other (specify)</strong> on any dropdown to enter an unlisted value verbatim.</p>
     </div>
     <div class="field">
       <label>Timepiece Type</label>
-      <select class="select" data-bind="item.timepieceType">
-        ${renderSelectOptions(types, item.timepieceType, 'Select timepiece type…')}
-      </select>
+      ${renderSelectWithOther(state, 'item.timepieceType', types, item.timepieceType, 'Select timepiece type…', 'Specify unlisted timepiece type…')}
     </div>
     <div class="field">
       <label>Watch Brand / Manufacture</label>
@@ -168,7 +175,7 @@ function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = tru
         list="${brandListId}"
         data-bind="item.watchBrand"
         value="${escapeHtml(item.watchBrand)}"
-        placeholder="e.g., Patek Philippe, F.P. Journe, Cartier, Rolex…"
+        placeholder="e.g., Patek Philippe, F.P. Journe, Louis Cottier, Cartier…"
       />
       <datalist id="${brandListId}">
         ${brands
@@ -211,9 +218,11 @@ function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = tru
     </div>
     <div class="field">
       <label>Case Material</label>
-      <select class="select" data-bind="item.watchCaseMaterial">
-        ${renderSelectOptions(caseMaterials, item.watchCaseMaterial, 'Select case material…')}
-      </select>
+      ${renderSelectWithOther(state, 'item.watchCaseMaterial', caseMaterials, item.watchCaseMaterial, 'Select case material…', 'Specify unlisted case material…')}
+    </div>
+    <div class="field">
+      <label>Dial Finish / Material</label>
+      ${renderSelectWithOther(state, 'item.watchDialFinish', dialFinishes, item.watchDialFinish, 'Select dial finish…', 'Specify unlisted dial material / finish…')}
     </div>
     <div class="field">
       <label>Diameter / Case Dimensions (mm)</label>
@@ -235,27 +244,17 @@ function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = tru
     </div>
     <div class="field">
       <label>Complications</label>
-      <input
-        type="text"
-        class="input"
-        list="${compListId}"
-        data-bind="item.watchComplications"
-        value="${escapeHtml(item.watchComplications)}"
-        placeholder="e.g., Perpetual Calendar (QP), Moonphase, Chronograph"
-      />
-      <datalist id="${compListId}">
-        ${complications.map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}
-      </datalist>
+      ${renderSelectWithOther(state, 'item.watchComplications', complications, item.watchComplications, 'Select complication…', 'Specify complication(s) verbatim (e.g., Perpetual Calendar + Minute Repeater)…')}
     </div>
     <div class="field">
-      <label>Case / Bracelet Maker (Optional)</label>
+      <label>Case / Bracelet / Dial Maker (Optional)</label>
       <input
         type="text"
         class="input"
         list="${caseMakerListId}"
         data-bind="item.watchCaseBraceletMaker"
         value="${escapeHtml(item.watchCaseBraceletMaker)}"
-        placeholder="e.g., Jean-Pierre Hagmann (JPH), Gay Frères (GF)"
+        placeholder="e.g., Jean-Pierre Hagmann (JPH), Stern Frères, Gay Frères (GF)…"
       />
       <datalist id="${caseMakerListId}">
         ${casemakers.map((m) => `<option value="${escapeHtml(m)}"></option>`).join('')}
@@ -263,37 +262,27 @@ function renderWatchFields(item, data, { idPrefix = 'wt', includeCondition = tru
     </div>
     <div class="field">
       <label>Gem-Setting Status</label>
-      <select class="select" data-bind="item.watchGemSettingStatus">
-        ${renderSelectOptions(gemSettings, item.watchGemSettingStatus, 'Select gem-setting status…')}
-      </select>
+      ${renderSelectWithOther(state, 'item.watchGemSettingStatus', gemSettings, item.watchGemSettingStatus, 'Select gem-setting status…', 'Specify gem-setting details…')}
     </div>
     <div class="field">
       <label>Box Status</label>
-      <select class="select" data-bind="item.watchBoxStatus">
-        ${renderSelectOptions(boxStatuses, item.watchBoxStatus, 'Select box status…')}
-      </select>
+      ${renderSelectWithOther(state, 'item.watchBoxStatus', boxStatuses, item.watchBoxStatus, 'Select box status…', 'Specify box details…')}
     </div>
     <div class="field">
       <label>Papers / Archive Extract</label>
-      <select class="select" data-bind="item.watchPapersStatus">
-        ${renderSelectOptions(papersStatuses, item.watchPapersStatus, 'Select papers / extract status…')}
-      </select>
+      ${renderSelectWithOther(state, 'item.watchPapersStatus', papersStatuses, item.watchPapersStatus, 'Select papers / extract status…', 'Specify paperwork / provenance details…')}
     </div>
     ${
       includeCondition
         ? `<div class="field">
             <label>Condition Grade</label>
-            <select class="select" data-bind="item.condition">
-              ${renderSelectOptions(conditionGrades, item.condition, 'Select condition grade…')}
-            </select>
+            ${renderSelectWithOther(state, 'item.condition', conditionGrades, item.condition, 'Select condition grade…', 'Specify condition details…')}
           </div>`
         : ''
     }
     <div class="field">
       <label>Running Status</label>
-      <select class="select" data-bind="item.watchRunningStatus">
-        ${renderSelectOptions(runningStatuses, item.watchRunningStatus, 'Select running status…')}
-      </select>
+      ${renderSelectWithOther(state, 'item.watchRunningStatus', runningStatuses, item.watchRunningStatus, 'Select running status…', 'Specify running / service status…')}
     </div>
     <div class="field span-2">
       <div class="insight-box is-info">
@@ -406,19 +395,92 @@ function renderChoiceCards(name, options, selectedValue, { compact = false } = {
   `;
 }
 
+function getOtherStoragePath(bindPath) {
+  if (bindPath === 'item.itemType') return 'item.itemTypeOther';
+  if (bindPath === 'item.speciesOrVariety') return 'item.speciesOther';
+  if (bindPath.startsWith('item.')) return `item.otherValues.${bindPath.slice(5)}`;
+  return `otherValues.${bindPath}`;
+}
+
+function getOtherStoredValue(state, bindPath) {
+  const active = state?.items?.[state.activeItemIndex] || state?.items?.[0] || {};
+  if (bindPath === 'item.itemType') return active.itemTypeOther || '';
+  if (bindPath === 'item.speciesOrVariety') return active.speciesOther || '';
+  if (bindPath.startsWith('item.')) {
+    const key = bindPath.slice(5);
+    return (active.otherValues && active.otherValues[key]) || '';
+  }
+  return (state?.otherValues && state.otherValues[bindPath]) || '';
+}
+
+function renderOtherSpecifyInput(
+  state,
+  bindPath,
+  current,
+  placeholder = 'Specify verbatim (recorded directly in your Dossier)…'
+) {
+  if (current !== 'Other' && current !== 'OTHER') return '';
+  const otherPath = getOtherStoragePath(bindPath);
+  const val = getOtherStoredValue(state, bindPath);
+  return `
+    <input
+      type="text"
+      class="input input-other-specify"
+      style="margin-top:0.45rem;"
+      data-bind="${escapeHtml(otherPath)}"
+      value="${escapeHtml(val)}"
+      placeholder="${escapeHtml(placeholder)}"
+      aria-label="Specify unlisted option"
+    />
+  `;
+}
+
 function renderSelectOptions(options, current, placeholder = 'Select…') {
   const opts = [`<option value="">${escapeHtml(placeholder)}</option>`];
+  let hasOtherOpt = false;
+  let matchedCurrent = !current || current === 'Other' || current === 'OTHER';
+
   for (const opt of options) {
     const val = typeof opt === 'string' ? opt : opt.value;
     const label = typeof opt === 'string' ? opt : opt.label;
+    if (val === 'Other' || val === 'OTHER') hasOtherOpt = true;
+    if (val === current) matchedCurrent = true;
     opts.push(
       `<option value="${escapeHtml(val)}" ${current === val ? 'selected' : ''}>${escapeHtml(label)}</option>`
     );
   }
+  if (!matchedCurrent && current) {
+    opts.push(`<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`);
+  }
+  if (!hasOtherOpt) {
+    opts.push(`<option value="Other" ${current === 'Other' ? 'selected' : ''}>Other (specify)</option>`);
+  }
   return opts.join('');
 }
 
-function renderItemTypeGroupedSelect(current, caseSchema, fieldAttr = 'item.itemType', includeLoose = false) {
+function renderSelectWithOther(
+  state,
+  bindPath,
+  options,
+  current,
+  placeholder = 'Select…',
+  otherPlaceholder = 'Specify verbatim (recorded directly in your Dossier)…'
+) {
+  return `
+    <select class="select" data-bind="${escapeHtml(bindPath)}">
+      ${renderSelectOptions(options, current, placeholder)}
+    </select>
+    ${renderOtherSpecifyInput(state, bindPath, current, otherPlaceholder)}
+  `;
+}
+
+function renderItemTypeGroupedSelect(
+  current,
+  caseSchema,
+  fieldAttr = 'item.itemType',
+  includeLoose = false,
+  { state = null, includeInlineOther = true } = {}
+) {
   const groups = (caseSchema.itemTypeGroups || []).filter(
     (g) => includeLoose || g.group !== 'Loose Stones & Other'
   );
@@ -440,6 +502,7 @@ function renderItemTypeGroupedSelect(current, caseSchema, fieldAttr = 'item.item
       ${optionsHtml}
       ${!includeLoose ? `<option value="Other" ${current === 'Other' ? 'selected' : ''}>Other (specify)</option>` : ''}
     </select>
+    ${includeInlineOther ? renderOtherSpecifyInput(state, fieldAttr, current, 'Specify item type verbatim…') : ''}
   `;
 }
 
@@ -499,7 +562,7 @@ function renderInsightsHtml(insights) {
   `;
 }
 
-function renderLabFields(item, data, isTrade, ocrEnabled = false) {
+function renderLabFields(item, data, isTrade, ocrEnabled = false, state = null) {
   const labs = (data.labs.labs || []).map((l) => ({
     value: l.code,
     label: isTrade ? l.trade_label : l.retail_label,
@@ -655,6 +718,12 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
       <select class="select" data-bind="item.laboratory">
         ${renderSelectOptions(labs, item.laboratory, 'Select laboratory (or None)…')}
       </select>
+      ${renderOtherSpecifyInput(
+        state || { items: [item], activeItemIndex: 0 },
+        'item.laboratory',
+        item.laboratory,
+        'Specify unlisted laboratory name verbatim (e.g., AIGS Bangkok, Bellerophon Gemlab)…'
+      )}
     </div>
     <div class="field">
       <label>Report Number</label>
@@ -670,7 +739,7 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
   `;
 }
 
-function renderGemstoneSelector(item, data, isTrade) {
+function renderGemstoneSelector(item, data, isTrade, state = null) {
   const tiers = ['Big Three', 'Collector & Rare', 'Fine Colored Stones', 'Classic & Ornamental', 'Organic'];
   const groupsHtml = tiers
     .map((tier) => {
@@ -693,8 +762,14 @@ function renderGemstoneSelector(item, data, isTrade) {
     <select class="select" data-bind="item.speciesOrVariety">
       <option value="">Select gemstone species / variety…</option>
       ${groupsHtml}
-      <option value="Other" ${item.speciesOrVariety === 'Other' ? 'selected' : ''}>Other / Unsure</option>
+      <option value="Other" ${item.speciesOrVariety === 'Other' ? 'selected' : ''}>Other (specify)</option>
     </select>
+    ${renderOtherSpecifyInput(
+      state || { items: [item], activeItemIndex: 0 },
+      'item.speciesOrVariety',
+      item.speciesOrVariety,
+      'Specify gemstone species / variety verbatim…'
+    )}
   `;
 }
 
@@ -832,9 +907,7 @@ function renderRetailBuyStep(stepId, state, data) {
             ? `
               <div class="field">
                 <label>Preferred Shape / Cut</label>
-                <select class="select" data-bind="item.shapeOrCut">
-                  ${renderSelectOptions(shapes, item.shapeOrCut, 'Select shape or open…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.shapeOrCut', shapes, item.shapeOrCut, 'Select shape or open…', 'Specify shape / cut verbatim…')}
               </div>
               <div class="field">
                 <label>Target Carat Weight / Range</label>
@@ -845,64 +918,53 @@ function renderRetailBuyStep(stepId, state, data) {
                   ? `
                     <div class="field">
                       <label>Fancy Color Intensity (GIA Scale)</label>
-                      <select class="select" data-bind="item.fancyIntensity">
-                        ${renderSelectOptions(
-                          data.gemstones.diamond.fancy.intensities.map((x) => ({ value: x.retail_label, label: x.retail_label })),
-                          item.fancyIntensity,
-                          'Select intensity…'
-                        )}
-                      </select>
+                      ${renderSelectWithOther(
+                        state,
+                        'item.fancyIntensity',
+                        data.gemstones.diamond.fancy.intensities.map((x) => ({ value: x.retail_label, label: x.retail_label })),
+                        item.fancyIntensity,
+                        'Select intensity…',
+                        'Specify fancy intensity verbatim…'
+                      )}
                     </div>
                     <div class="field">
                       <label>Primary Hue</label>
-                      <select class="select" data-bind="item.fancyHue">
-                        ${renderSelectOptions(data.gemstones.diamond.fancy.hues, item.fancyHue, 'Select hue…')}
-                      </select>
+                      ${renderSelectWithOther(state, 'item.fancyHue', data.gemstones.diamond.fancy.hues, item.fancyHue, 'Select hue…', 'Specify hue / modifier verbatim…')}
                     </div>
                   `
                   : `
                     <div class="field">
                       <label>Color Preference</label>
-                      <select class="select" data-bind="item.color">
-                        ${renderSelectOptions(colorGroups, item.color, 'Select color range…')}
-                      </select>
+                      ${renderSelectWithOther(state, 'item.color', colorGroups, item.color, 'Select color range…', 'Specify color preference verbatim…')}
                     </div>
                   `
               }
               <div class="field">
                 <label>Clarity Preference</label>
-                <select class="select" data-bind="item.clarity">
-                  ${renderSelectOptions(clarityOpts, item.clarity, 'Select clarity…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.clarity', clarityOpts, item.clarity, 'Select clarity…', 'Specify clarity preference verbatim…')}
               </div>
               <div class="field">
                 <label>Origin Preference</label>
-                <select class="select" data-bind="item.naturalOrLab">
-                  ${renderSelectOptions(
-                    ['Strictly Natural Mined Diamond', 'Open to Natural vs. Lab-Grown Guidance', 'Laboratory-Grown Diamond'],
-                    item.naturalOrLab,
-                    'Select preference…'
-                  )}
-                </select>
+                ${renderSelectWithOther(
+                  state,
+                  'item.naturalOrLab',
+                  ['Strictly Natural Mined Diamond', 'Open to Natural vs. Lab-Grown Guidance', 'Laboratory-Grown Diamond'],
+                  item.naturalOrLab,
+                  'Select preference…',
+                  'Specify origin preference verbatim…'
+                )}
               </div>
               <div class="field">
                 <label>Setting / Metal Preference (Optional)</label>
-                <select class="select" data-bind="item.metal">
-                  ${renderSelectOptions(metals, item.metal, 'Loose stone or select metal…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.metal', metals, item.metal, 'Loose stone or select metal…', 'Specify metal / alloy verbatim…')}
               </div>
             `
             : isColored
               ? `
                 <div class="field">
                   <label>Gemstone Species / Variety</label>
-                  ${renderGemstoneSelector(item, data, false)}
+                  ${renderGemstoneSelector(item, data, false, state)}
                 </div>
-                ${
-                  item.speciesOrVariety === 'Other'
-                    ? `<div class="field"><label>Specify Gemstone</label><input type="text" class="input" data-bind="item.speciesOther" value="${escapeHtml(item.speciesOther)}" placeholder="Enter stone name…" /></div>`
-                    : ''
-                }
                 <div class="field">
                   <label>Target Carat / Size</label>
                   <input type="text" class="input" data-bind="item.caratOrDimensions" value="${escapeHtml(item.caratOrDimensions)}" placeholder="e.g., 3–5 ct or 10×8 mm" />
@@ -917,9 +979,7 @@ function renderRetailBuyStep(stepId, state, data) {
                 </div>
                 <div class="field">
                   <label>Treatment Tolerance</label>
-                  <select class="select" data-bind="item.treatmentStatus">
-                    ${renderSelectOptions(treatments, item.treatmentStatus, 'Select treatment tolerance…')}
-                  </select>
+                  ${renderSelectWithOther(state, 'item.treatmentStatus', treatments, item.treatmentStatus, 'Select treatment tolerance…', 'Specify treatment / disclosure preference verbatim…')}
                 </div>
                 <div class="field">
                   <label>Shape / Setting Preference</label>
@@ -930,13 +990,14 @@ function renderRetailBuyStep(stepId, state, data) {
                 ? `
                   <div class="field">
                     <label>Pearl Type</label>
-                    <select class="select" data-bind="item.speciesOrVariety">
-                      ${renderSelectOptions(
-                        ['Natural Saltwater Pearl (Rare)', 'South Sea Cultured (White / Golden)', 'Tahitian Black Cultured', 'Akoya Cultured', 'Conch / Melo Pearl', 'Guide me'],
-                        item.speciesOrVariety,
-                        'Select pearl type…'
-                      )}
-                    </select>
+                    ${renderSelectWithOther(
+                      state,
+                      'item.speciesOrVariety',
+                      ['Natural Saltwater Pearl (Rare)', 'South Sea Cultured (White / Golden)', 'Tahitian Black Cultured', 'Akoya Cultured', 'Conch / Melo Pearl', 'Guide me'],
+                      item.speciesOrVariety,
+                      'Select pearl type…',
+                      'Specify pearl variety verbatim…'
+                    )}
                   </div>
                   <div class="field">
                     <label>Item Style / Strand Length</label>
@@ -944,31 +1005,25 @@ function renderRetailBuyStep(stepId, state, data) {
                   </div>
                   <div class="field span-2">
                     <label>Treatment &amp; Color Preference</label>
-                    <select class="select" data-bind="item.treatmentStatus">
-                      ${renderSelectOptions(treatments, item.treatmentStatus, 'Select preference…')}
-                    </select>
+                    ${renderSelectWithOther(state, 'item.treatmentStatus', treatments, item.treatmentStatus, 'Select preference…', 'Specify treatment / color preference verbatim…')}
                   </div>
                 `
                 : isWatch
-                ? `${renderWatchFields(item, data, { idPrefix: 'rb', includeCondition: false })}`
+                ? `${renderWatchFields(item, data, { idPrefix: 'rb', includeCondition: false, state })}`
                 : `
                   <div class="field">
                     <label>Item Type</label>
-                    ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false)}
+                    ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false, { state })}
                   </div>
                   <div class="field">
                     <label>Era / Style</label>
-                    <select class="select" data-bind="item.eraOrPeriod">
-                      ${renderSelectOptions(periods, item.eraOrPeriod, 'Any era or select period…')}
-                    </select>
+                    ${renderSelectWithOther(state, 'item.eraOrPeriod', periods, item.eraOrPeriod, 'Any era or select period…', 'Specify era / decade / style verbatim…')}
                   </div>
                   <div class="field span-2">
                     <label>Metal Preference</label>
-                    <select class="select" data-bind="item.metal">
-                      ${renderSelectOptions(metals, item.metal, 'Select metal…')}
-                    </select>
+                    ${renderSelectWithOther(state, 'item.metal', metals, item.metal, 'Select metal…', 'Specify metal / alloy verbatim…')}
                   </div>
-                  ${renderSignedJewelryFields(item, data, { idPrefix: 'rb' })}
+                  ${renderSignedJewelryFields(item, data, { idPrefix: 'rb', state })}
                 `
         }
       </div>
@@ -992,23 +1047,25 @@ function renderRetailBuyStep(stepId, state, data) {
         </div>
         <div class="field">
           <label>Occasion / Goal</label>
-          <select class="select" data-bind="commercial.occasionOrGoal">
-            ${renderSelectOptions(
-              ['Engagement / Milestone', 'Personal Wear', 'Heirloom / Legacy Acquisition', 'Collector / Investment Focus', 'Gift', 'Other'],
-              state.commercial.occasionOrGoal,
-              'Select goal…'
-            )}
-          </select>
+          ${renderSelectWithOther(
+            state,
+            'commercial.occasionOrGoal',
+            ['Engagement / Milestone', 'Personal Wear', 'Heirloom / Legacy Acquisition', 'Collector / Investment Focus', 'Gift', 'Other'],
+            state.commercial.occasionOrGoal,
+            'Select goal…',
+            'Specify occasion or goal…'
+          )}
         </div>
         <div class="field">
           <label>Desired Timeframe</label>
-          <select class="select" data-bind="commercial.timelineOrUrgency">
-            ${renderSelectOptions(
-              ['Immediate (Within 2 weeks)', '1 – 2 Months', '3 – 6 Months', 'No Rush — Waiting for the Right Piece'],
-              state.commercial.timelineOrUrgency,
-              'Select timeframe…'
-            )}
-          </select>
+          ${renderSelectWithOther(
+            state,
+            'commercial.timelineOrUrgency',
+            ['Immediate (Within 2 weeks)', '1 – 2 Months', '3 – 6 Months', 'No Rush — Waiting for the Right Piece'],
+            state.commercial.timelineOrUrgency,
+            'Select timeframe…',
+            'Specify target date or timeframe…'
+          )}
         </div>
       </div>
     `;
@@ -1056,9 +1113,7 @@ function renderRetailBuyStep(stepId, state, data) {
       </div>
       <div class="field">
         <label>Preferred Reply Channel</label>
-        <select class="select" data-bind="client.preferredChannel">
-          ${renderSelectOptions(['Email', 'WhatsApp', 'Phone'], state.client.preferredChannel, 'Select…')}
-        </select>
+        ${renderSelectWithOther(state, 'client.preferredChannel', ['Email', 'WhatsApp', 'Phone'], state.client.preferredChannel, 'Select…', 'Specify preferred channel…')}
       </div>
     </div>
     ${renderDispatchPanel(state, { submitLabel: 'Submit Private Acquisition Dossier' })}
@@ -1137,21 +1192,19 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
       <div class="form-grid">
         <div class="field">
           <label>Primary Category</label>
-          <select class="select" data-bind="item.category">
-            ${renderSelectOptions(RETAIL_CATEGORIES.map((c) => c.value), item.category, 'Select category…')}
-          </select>
+          ${renderSelectWithOther(state, 'item.category', RETAIL_CATEGORIES.map((c) => c.value), item.category, 'Select category…', 'Specify category verbatim…')}
         </div>
         <div class="field">
           <label>Type of Item</label>
-          ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', true)}
+          ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', true, { state })}
         </div>
         ${
           watchMode
-            ? `${renderWatchFields(item, data, { idPrefix: 'rs', includeCondition: true })}`
+            ? `${renderWatchFields(item, data, { idPrefix: 'rs', includeCondition: true, state })}`
             : `
               <div class="field">
                 <label>Main Stone (If Applicable)</label>
-                ${renderGemstoneSelector(item, data, false)}
+                ${renderGemstoneSelector(item, data, false, state)}
               </div>
               <div class="field">
                 <label>Approx. Carat / Weight (If Known)</label>
@@ -1159,9 +1212,7 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
               </div>
               <div class="field">
                 <label>Metal</label>
-                <select class="select" data-bind="item.metal">
-                  ${renderSelectOptions(metals, item.metal, 'Select metal or unsure…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.metal', metals, item.metal, 'Select metal or unsure…', 'Specify metal / alloy verbatim…')}
               </div>
               <div class="field">
                 <div class="field-label-row">
@@ -1172,17 +1223,13 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
               </div>
               <div class="field">
                 <label>Approximate Era / Provenance</label>
-                <select class="select" data-bind="item.eraOrPeriod">
-                  ${renderSelectOptions(periods, item.eraOrPeriod, 'Select approximate era or unsure…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.eraOrPeriod', periods, item.eraOrPeriod, 'Select approximate era or unsure…', 'Specify era / period verbatim…')}
               </div>
               <div class="field">
                 <label>Known Treatment / Origin Status</label>
-                <select class="select" data-bind="item.treatmentStatus">
-                  ${renderSelectOptions(treatments, item.treatmentStatus, 'Select if known…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.treatmentStatus', treatments, item.treatmentStatus, 'Select if known…', 'Specify treatment / disclosure status verbatim…')}
               </div>
-              ${renderSignedJewelryFields(item, data, { idPrefix: 'rs' })}
+              ${renderSignedJewelryFields(item, data, { idPrefix: 'rs', state })}
             `
         }
         <div class="field span-2">
@@ -1200,7 +1247,7 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
       <p class="step-subcopy">Lab certificates and original signed boxes materially affect strategy and realization. If you have no paperwork, simply select "No Lab Report".</p>
       ${renderMultiItemBar(state)}
       <div class="form-grid">
-        ${renderLabFields(item, data, false, ocrEnabled)}
+        ${renderLabFields(item, data, false, ocrEnabled, state)}
         <div class="field span-2">
           <label>Original Box, Receipts, or Prior Appraisals</label>
           <input type="text" class="input" data-bind="item.originalBoxPapers" value="${escapeHtml(item.originalBoxPapers)}" placeholder="e.g., Original Cartier red box, 1984 purchase receipt, older appraisal…" />
@@ -1230,13 +1277,14 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
         </div>
         <div class="field span-2">
           <label>Target Timeline</label>
-          <select class="select" data-bind="commercial.timelineOrUrgency">
-            ${renderSelectOptions(
-              ['Immediate (Within 2 weeks)', '1 – 2 Months', '3 – 6 Months', 'No Rush / Exploratory'],
-              state.commercial.timelineOrUrgency,
-              'Select timeframe…'
-            )}
-          </select>
+          ${renderSelectWithOther(
+            state,
+            'commercial.timelineOrUrgency',
+            ['Immediate (Within 2 weeks)', '1 – 2 Months', '3 – 6 Months', 'No Rush / Exploratory'],
+            state.commercial.timelineOrUrgency,
+            'Select timeframe…',
+            'Specify target timeline…'
+          )}
         </div>
       </div>
     `;
@@ -1262,9 +1310,14 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
       </div>
       <div class="field">
         <label>Your Role</label>
-        <select class="select" data-bind="client.role">
-          ${renderSelectOptions(['Owner', 'Family Member', 'Estate Attorney', 'Executor / Trustee', 'Family Office Advisor'], state.client.role, 'Select role…')}
-        </select>
+        ${renderSelectWithOther(
+          state,
+          'client.role',
+          ['Owner', 'Family Member', 'Estate Attorney', 'Executor / Trustee', 'Family Office Advisor'],
+          state.client.role,
+          'Select role…',
+          'Specify your role…'
+        )}
       </div>
       <div class="field">
         <label>Email Address <span class="req-star">*</span></label>
@@ -1297,27 +1350,26 @@ function renderTradeSpecsFields(state, data, ocrEnabled = false) {
     <div class="form-grid">
       <div class="field ${watchMode ? 'span-2' : ''}">
         <label>Category</label>
-        <select class="select" data-bind="item.category">
-          ${renderSelectOptions(
-            ['Natural Diamond', 'Fancy Color Diamond', 'Colored Gemstone', 'Signed / Estate Jewelry', 'Diamond / Gem Parcel', 'Natural / Cultured Pearls', 'Timepieces / Watches'],
-            item.category === 'Watch' ? 'Timepieces / Watches' : item.category,
-            'Select category…'
-          )}
-        </select>
+        ${renderSelectWithOther(
+          state,
+          'item.category',
+          ['Natural Diamond', 'Fancy Color Diamond', 'Colored Gemstone', 'Signed / Estate Jewelry', 'Diamond / Gem Parcel', 'Natural / Cultured Pearls', 'Timepieces / Watches'],
+          item.category === 'Watch' ? 'Timepieces / Watches' : item.category,
+          'Select category…',
+          'Specify category verbatim…'
+        )}
       </div>
       ${
         watchMode
-          ? `${renderWatchFields(item, data, { idPrefix: 'tr', includeCondition: true })}`
+          ? `${renderWatchFields(item, data, { idPrefix: 'tr', includeCondition: true, state })}`
           : `
             <div class="field">
               <label>Species / Variety (if Colored)</label>
-              ${renderGemstoneSelector(item, data, true)}
+              ${renderGemstoneSelector(item, data, true, state)}
             </div>
             <div class="field">
               <label>Shape / Cut</label>
-              <select class="select" data-bind="item.shapeOrCut">
-                ${renderSelectOptions(shapes, item.shapeOrCut, 'Select shape…')}
-              </select>
+              ${renderSelectWithOther(state, 'item.shapeOrCut', shapes, item.shapeOrCut, 'Select shape…', 'Specify shape / cut verbatim…')}
             </div>
             <div class="field">
               <label>${isBuy ? 'Exact Carat / Dimensions' : 'Total Weight / Piece Count'}</label>
@@ -1331,18 +1383,16 @@ function renderTradeSpecsFields(state, data, ocrEnabled = false) {
               <label>Clarity / Cut / Fluor</label>
               <input type="text" class="input" data-bind="item.clarity" value="${escapeHtml(item.clarity)}" placeholder="e.g., VVS2–VS1, 3EX, None–Faint, No BGM" />
             </div>
-            ${renderLabFields(item, data, true, ocrEnabled)}
+            ${renderLabFields(item, data, true, ocrEnabled, state)}
             <div class="field">
               <label>${isBuy ? 'Treatment Restrictions' : 'Treatment / Disclosure Status'}</label>
-              <select class="select" data-bind="item.treatmentStatus">
-                ${renderSelectOptions(treatments, item.treatmentStatus, 'Select treatment stance…')}
-              </select>
+              ${renderSelectWithOther(state, 'item.treatmentStatus', treatments, item.treatmentStatus, 'Select treatment stance…', 'Specify treatment / disclosure verbatim…')}
             </div>
             <div class="field">
               <label>Origin / Signature (If Relevant)</label>
               <input type="text" class="input" data-bind="item.originPreferenceOrClaim" value="${escapeHtml(item.originPreferenceOrClaim)}" placeholder="e.g., Burma, Colombia, Kashmir, Cartier" />
             </div>
-            ${showSignedPanel ? renderSignedJewelryFields(item, data, { idPrefix: 'tr' }) : ''}
+            ${showSignedPanel ? renderSignedJewelryFields(item, data, { idPrefix: 'tr', state }) : ''}
           `
       }
       <div class="field span-2">
@@ -1367,9 +1417,7 @@ function renderDealerContactFields(state) {
       </div>
       <div class="field">
         <label>Trade Affiliation</label>
-        <select class="select" data-bind="client.tradeAffiliation">
-          ${renderSelectOptions(TRADE_AFFILIATIONS, state.client.tradeAffiliation, 'Select affiliation…')}
-        </select>
+        ${renderSelectWithOther(state, 'client.tradeAffiliation', TRADE_AFFILIATIONS, state.client.tradeAffiliation, 'Select affiliation…', 'Specify trade bourse / affiliation…')}
       </div>
       <div class="field">
         <label>Email <span class="req-star">*</span></label>
@@ -1457,9 +1505,14 @@ function renderTradeRapidSheet(state, data, ocrEnabled = false) {
               </div>
               <div class="field span-2">
                 <label>Logistics / Pickup</label>
-                <select class="select" data-bind="commercial.logistics">
-                  ${renderSelectOptions(['NYC 47th St Counter Pickup', 'Armored (Malca-Amit / Ferrari / Brinks)', 'FedEx Insured Priority', 'TBD'], state.commercial.logistics, 'Select logistics…')}
-                </select>
+                ${renderSelectWithOther(
+                  state,
+                  'commercial.logistics',
+                  ['NYC 47th St Counter Pickup', 'Armored (Malca-Amit / Ferrari / Brinks)', 'FedEx Insured Priority', 'TBD'],
+                  state.commercial.logistics,
+                  'Select logistics…',
+                  'Specify logistics / carrier preference…'
+                )}
               </div>
               ${renderUploaderHtml(state, {
                 label: 'Prior Appraisals, Invoices, Spec Sheets & Supporting Docs (Optional)',
@@ -1474,9 +1527,14 @@ function renderTradeRapidSheet(state, data, ocrEnabled = false) {
               </div>
               <div class="field">
                 <label>Memo Availability</label>
-                <select class="select" data-bind="commercial.memoAvailable">
-                  ${renderSelectOptions(['Yes — Trade Memo Available', 'No — Outright Sale Only', 'Conditional (Verified DDC/WFDB Only)'], state.commercial.memoAvailable, 'Select…')}
-                </select>
+                ${renderSelectWithOther(
+                  state,
+                  'commercial.memoAvailable',
+                  ['Yes — Trade Memo Available', 'No — Outright Sale Only', 'Conditional (Verified DDC/WFDB Only)'],
+                  state.commercial.memoAvailable,
+                  'Select…',
+                  'Specify memo terms…'
+                )}
               </div>
               <div class="field span-2">
                 <label class="checkbox-row">
@@ -1602,9 +1660,14 @@ function renderTradeSellStep(stepId, state, data, ocrEnabled = false) {
         </div>
         <div class="field">
           <label>Memo Availability</label>
-          <select class="select" data-bind="commercial.memoAvailable">
-            ${renderSelectOptions(['Yes', 'No', 'Conditional (DDC / WFDB Only)'], state.commercial.memoAvailable, 'Select…')}
-          </select>
+          ${renderSelectWithOther(
+            state,
+            'commercial.memoAvailable',
+            ['Yes', 'No', 'Conditional (DDC / WFDB Only)'],
+            state.commercial.memoAvailable,
+            'Select…',
+            'Specify memo terms…'
+          )}
         </div>
         <div class="field span-2">
           <label class="checkbox-row">
@@ -1853,13 +1916,18 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
       <div class="form-grid">
         <div class="field">
           <label>Category (Optional)</label>
-          <select class="select" data-bind="item.category">
-            ${renderSelectOptions(RETAIL_CATEGORIES.map((c) => c.value), item.category, 'Select category (e.g., Fine / Signed Jewelry, Timepieces / Watches)…')}
-          </select>
+          ${renderSelectWithOther(
+            state,
+            'item.category',
+            RETAIL_CATEGORIES.map((c) => c.value),
+            item.category,
+            'Select category (e.g., Fine / Signed Jewelry, Timepieces / Watches)…',
+            'Specify category verbatim…'
+          )}
         </div>
         <div class="field">
           <label>Type of Item <span class="req-star">*</span></label>
-          ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false)}
+          ${renderItemTypeGroupedSelect(item.itemType, data.caseSchema, 'item.itemType', false, { state, includeInlineOther: false })}
         </div>
         ${
           item.itemType === 'Other'
@@ -1869,26 +1937,28 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
               </div>`
             : `<div class="field">
                 <label>Condition of Item <span class="req-star">*</span></label>
-                <select class="select" data-bind="item.condition">
-                  ${renderSelectOptions(
-                    ['New / Unworn', 'Excellent (Minimal Wear)', 'Very Good (Light Surface Wear)', 'Good (Visible Wear / Vintage Patina)', 'Fair (Needs Prong / Repair Attention)', 'Damaged / Incomplete'],
-                    item.condition,
-                    'Select condition…'
-                  )}
-                </select>
+                ${renderSelectWithOther(
+                  state,
+                  'item.condition',
+                  ['New / Unworn', 'Excellent (Minimal Wear)', 'Very Good (Light Surface Wear)', 'Good (Visible Wear / Vintage Patina)', 'Fair (Needs Prong / Repair Attention)', 'Damaged / Incomplete'],
+                  item.condition,
+                  'Select condition…',
+                  'Specify condition details…'
+                )}
               </div>`
         }
         ${
           item.itemType === 'Other'
             ? `<div class="field">
                 <label>Condition of Item <span class="req-star">*</span></label>
-                <select class="select" data-bind="item.condition">
-                  ${renderSelectOptions(
-                    ['New / Unworn', 'Excellent (Minimal Wear)', 'Very Good (Light Surface Wear)', 'Good (Visible Wear / Vintage Patina)', 'Fair (Needs Prong / Repair Attention)', 'Damaged / Incomplete'],
-                    item.condition,
-                    'Select condition…'
-                  )}
-                </select>
+                ${renderSelectWithOther(
+                  state,
+                  'item.condition',
+                  ['New / Unworn', 'Excellent (Minimal Wear)', 'Very Good (Light Surface Wear)', 'Good (Visible Wear / Vintage Patina)', 'Fair (Needs Prong / Repair Attention)', 'Damaged / Incomplete'],
+                  item.condition,
+                  'Select condition…',
+                  'Specify condition details…'
+                )}
               </div>`
             : ''
         }
@@ -1901,7 +1971,7 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
           <input type="text" class="input" data-bind="item.purchasePrice" value="${escapeHtml(item.purchasePrice)}" placeholder="e.g., $14,500" />
         </div>
 
-        ${watchMode ? renderWatchFields(item, data, { idPrefix: 'ap', includeCondition: false }) : ''}
+        ${watchMode ? renderWatchFields(item, data, { idPrefix: 'ap', includeCondition: false, state }) : ''}
 
         <div class="field span-2">
           <label class="checkbox-row">
@@ -1915,18 +1985,18 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
 
         ${
           showSignedOnAppraisal && !item.includeGemLabDetails
-            ? renderSignedJewelryFields(item, data, { idPrefix: 'ap' })
+            ? renderSignedJewelryFields(item, data, { idPrefix: 'ap', state })
             : ''
         }
 
         ${
           item.includeGemLabDetails
             ? `
-              ${renderLabFields(item, data, false, ocrEnabled)}
-              ${!watchMode ? renderSignedJewelryFields(item, data, { idPrefix: 'ap' }) : ''}
+              ${renderLabFields(item, data, false, ocrEnabled, state)}
+              ${!watchMode ? renderSignedJewelryFields(item, data, { idPrefix: 'ap', state }) : ''}
               <div class="field">
                 <label>Primary Gemstone / Diamond</label>
-                ${renderGemstoneSelector(item, data, false)}
+                ${renderGemstoneSelector(item, data, false, state)}
               </div>
               <div class="field">
                 <label>Carat / Measurements</label>
@@ -1934,9 +2004,7 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
               </div>
               <div class="field">
                 <label>Metal</label>
-                <select class="select" data-bind="item.metal">
-                  ${renderSelectOptions(metals, item.metal, 'Select metal…')}
-                </select>
+                ${renderSelectWithOther(state, 'item.metal', metals, item.metal, 'Select metal…', 'Specify metal / alloy verbatim…')}
               </div>
               <div class="field">
                 <div class="field-label-row">
