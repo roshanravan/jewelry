@@ -358,14 +358,13 @@ export function applyLabOcrToItem(item, rawExtracted, { mode = 'appraisal', data
   }
 
   // 11. Verbatim Trade / Item Notes summary (visible textarea on trade-buy, trade-sell, retail-sell, estate, appraisal)
+  // Always include generalized Shape, Girdle, and Culet whenever returned by the scanner,
+  // while avoiding duplicate Measurements / Table / Depth / Report Date / Inscription(s)
+  // lines that already render in their dedicated certificate-stated fields & Dossier rows.
   const noteParts = [];
   if (shapeGeneralized && cutShape) noteParts.push(`Shape: ${cutShape}`);
-  if (measurements) noteParts.push(`Measurements: ${measurements}`);
-  if (tablePct) noteParts.push(`Table: ${tablePct}`);
-  if (depthPct) noteParts.push(`Depth: ${depthPct}`);
   if (girdle) noteParts.push(`Girdle: ${girdle}`);
   if (culet) noteParts.push(`Culet: ${culet}`);
-  if (reportDate) noteParts.push(`Report Date: ${reportDate}`);
   if (!isTrade) {
     if (color) noteParts.push(`Color: ${color}`);
     if (clarity) noteParts.push(`Clarity: ${clarity}`);
@@ -373,7 +372,9 @@ export function applyLabOcrToItem(item, rawExtracted, { mode = 'appraisal', data
     if (symmetry) noteParts.push(`Symmetry: ${symmetry}`);
     if (fluorescence) noteParts.push(`Fluorescence: ${fluorescence}`);
   }
-  if (comments) noteParts.push(comments);
+  if (comments && !/^inscription\(s\)\s*:/i.test(comments) && !item.ocrComments) {
+    noteParts.push(comments);
+  }
 
   const verbatimSummary = noteParts.join(' | ');
   if (verbatimSummary) {

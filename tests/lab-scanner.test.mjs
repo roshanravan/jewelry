@@ -347,12 +347,14 @@ test('End-to-end ?mode=trade-sell auto-fill with 15881577.pdf populates EVERY St
   assert.ok(step2Html.includes('value="Thick - Very Thick (polished)"'), 'Girdle populated');
   assert.ok(step2Html.includes('value="None"'), 'Culet populated');
   assert.ok(step2Html.includes('Shape: Square Emerald Cut'), 'Verbatim shape preserved in Trade Notes');
-  assert.ok(step2Html.includes('Table: 65% | Depth: 70.0%'), 'Proportions preserved in Trade Notes');
+  assert.ok(step2Html.includes('Girdle: Thick - Very Thick (polished)'), 'Girdle preserved in Trade Notes');
+  assert.ok(step2Html.includes('Culet: None'), 'Culet preserved in Trade Notes');
+  assert.ok(!item.notes.includes('Measurements:') && !item.notes.includes('Table:') && !item.notes.includes('Report Date:') && !item.notes.includes('Inscription(s):'), 'No duplicate Measurements/Table/Depth/Report Date/Inscription(s) in Trade Notes');
   assert.ok(step2Html.includes('preliminary AI extraction — please verify every field against the original report'), 'Updated banner copy present');
   assert.ok(!step2Html.includes('client-verified'), 'Old client-verified wording removed');
   assert.ok(!step2Html.includes('value="null"') && !step2Html.includes('value="undefined"'), 'Zero literal null/undefined strings in inputs');
 
-  // Verify right-hand Live Digital Case Dossier also populates cleanly
+  // Verify right-hand Live Digital Case Dossier also populates cleanly without duplicate Notes lines
   globalThis.window = { location: { href: 'https://roshanravan.omg.lol/jewelry/?mode=trade-sell' } };
   globalThis.document = { getElementById: () => null };
   const dossierContainer = { innerHTML: '' };
@@ -360,13 +362,20 @@ test('End-to-end ?mode=trade-sell auto-fill with 15881577.pdf populates EVERY St
   assert.ok(dossierContainer.innerHTML.includes('Natural Diamond'), 'Dossier shows Category');
   assert.ok(dossierContainer.innerHTML.includes('1.00 ct'), 'Dossier shows Weight');
   assert.ok(dossierContainer.innerHTML.includes('GIA #15881577 (2025-11-26)'), 'Dossier shows Lab Report');
-  assert.ok(dossierContainer.innerHTML.includes('Table 65% · Depth 70.0%'), 'Dossier shows Proportions');
-  assert.ok(dossierContainer.innerHTML.includes('Thick - Very Thick (polished) · Culet: None'), 'Dossier shows Girdle/Culet');
+  assert.ok(
+    dossierContainer.innerHTML.includes('Table 65% · Depth 70.0% · Girdle: Thick - Very Thick (polished) · Culet: None'),
+    'Dossier Proportions row includes Table, Depth, Girdle & Culet'
+  );
+  assert.ok(
+    dossierContainer.innerHTML.includes('<dt>Notes</dt><dd>Shape: Square Emerald Cut | Girdle: Thick - Very Thick (polished) | Culet: None</dd>'),
+    'Dossier Notes shows Shape/Girdle/Culet without duplicating Measurements/Table/Depth/Report Date/Inscription(s)'
+  );
   assert.ok(!dossierContainer.innerHTML.includes('client-verified'), 'Dossier uses updated preliminary AI extraction copy');
 
   const dossierText = formatDossierText(state, FRONTEND_DATA);
   assert.ok(dossierText.includes('GIA #15881577'));
-  assert.ok(dossierText.includes('Table 65% · Depth 70.0%'));
+  assert.ok(dossierText.includes('Table 65% · Depth 70.0% · Girdle: Thick - Very Thick (polished) · Culet: None'));
+  assert.ok(dossierText.includes('Item Notes: Shape: Square Emerald Cut | Girdle: Thick - Very Thick (polished) | Culet: None'));
 });
 
 test('All other Lab OCR modes (trade-buy, retail-sell, estate, appraisal) share the same working mapper & 0-field guard', () => {

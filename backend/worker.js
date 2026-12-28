@@ -610,7 +610,7 @@ async function callGeminiLabOcr({ env, mimeType, base64Data, extractedText = '',
   const modelsToTry = await getGeminiCandidateModels(env, apiKey);
   const hasText = String(extractedText || '').trim().length >= 40;
   const userText = hasText
-    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct) and confirm this is a lab certificate. Return ONLY strict JSON.`
+    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct, girdle, culet) and confirm this is a lab certificate. Return ONLY strict JSON.`
     : 'Inspect this uploaded file. If it is an official gemological laboratory certificate, transcribe ONLY visibly printed certificate fields into strict JSON. If it is a jewelry or gemstone photo, refuse OCR and set isLabCertificate to false.';
 
   const tryOcrModel = async (model) => {
@@ -683,7 +683,7 @@ async function callOpenAILabOcr({ env, mimeType, base64Data, extractedText = '',
   const model = env.OPENAI_MODEL || 'gpt-4o-mini';
   const hasText = String(extractedText || '').trim().length >= 40;
   const userText = hasText
-    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct). Return ONLY strict JSON.`
+    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct, girdle, culet). Return ONLY strict JSON.`
     : 'Inspect this uploaded file. If it is an official gemological laboratory certificate, transcribe ONLY visibly printed fields into strict JSON. If it is a jewelry or gemstone photo, set isLabCertificate to false.';
 
   const payload = {

@@ -31,6 +31,39 @@ function cleanEntries(pairs) {
   return pairs.filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '');
 }
 
+/**
+ * Strips duplicate Measurements / Table / Depth / Report Date / Inscription(s)
+ * segments from Dossier Notes when those values already render in dedicated rows,
+ * while preserving Girdle, Culet, Shape, and custom user notes.
+ */
+export function formatDossierNotesDisplay(it) {
+  const raw = String(it?.notes || '').trim();
+  if (!raw) return '';
+  const hasMeas = Boolean(it?.gemstone?.measurements);
+  const hasTable = Boolean(it?.gemstone?.tablePct);
+  const hasDepth = Boolean(it?.gemstone?.depthPct);
+  const hasDate = Boolean(it?.labReport?.reportDate);
+  const hasComments = Boolean(it?.labReport?.reportComments);
+
+  const keptLines = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const parts = line
+      .split(/\s*\|\s*/)
+      .map((p) => p.trim())
+      .filter((p) => {
+        if (!p) return false;
+        if (hasMeas && /^measurements\s*:/i.test(p)) return false;
+        if (hasTable && /^table\s*:/i.test(p)) return false;
+        if (hasDepth && /^depth\s*:/i.test(p)) return false;
+        if (hasDate && /^report\s+date\s*:/i.test(p)) return false;
+        if (hasComments && /^inscription\(s\)\s*:/i.test(p)) return false;
+        return true;
+      });
+    if (parts.length) keptLines.push(parts.join(' | '));
+  }
+  return keptLines.join('\n').trim();
+}
+
 export function formatBytes(bytes) {
   if (!bytes || bytes <= 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
@@ -328,17 +361,20 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
       ['Measurements', it.gemstone.measurements],
       [
         'Proportions',
-        [it.gemstone.tablePct ? `Table ${it.gemstone.tablePct}` : '', it.gemstone.depthPct ? `Depth ${it.gemstone.depthPct}` : '']
+        [
+          it.gemstone.tablePct ? `Table ${it.gemstone.tablePct}` : '',
+          it.gemstone.depthPct ? `Depth ${it.gemstone.depthPct}` : '',
+          it.gemstone.girdle ? `Girdle: ${it.gemstone.girdle}` : '',
+          it.gemstone.culet ? `Culet: ${it.gemstone.culet}` : '',
+        ]
           .filter(Boolean)
           .join(' · '),
       ],
       [
-        'Finish / Girdle / Culet',
+        'Finish',
         [
           it.gemstone.polish ? `Polish: ${it.gemstone.polish}` : '',
           it.gemstone.symmetry ? `Sym: ${it.gemstone.symmetry}` : '',
-          it.gemstone.girdle ? `Girdle: ${it.gemstone.girdle}` : '',
-          it.gemstone.culet ? `Culet: ${it.gemstone.culet}` : '',
         ]
           .filter(Boolean)
           .join(' · '),
@@ -360,7 +396,7 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
       ['Piece Count / Gross Wt', it.jewelry.pieceCountOrGrossWeight],
       ['Lab Report', [it.labReport.laboratory, it.labReport.reportNumber ? `#${it.labReport.reportNumber}` : ''].filter(Boolean).join(' ')],
       ['Box & Papers', it.labReport.originalBoxPapers],
-      ['Item Notes', it.notes],
+      ['Item Notes', formatDossierNotesDisplay(it)],
     ]);
     if (itemPairs.length) {
       lines.push(payload.items.length > 1 ? `— ITEM ${it.itemIndex} OF ${payload.items.length} —` : '— ITEM DETAILS —');
@@ -507,13 +543,14 @@ export function renderDossierCard(containerEl, state, data) {
         ['Measurements', it.gemstone.measurements],
         [
           'Proportions',
-          [it.gemstone.tablePct ? `Table ${it.gemstone.tablePct}` : '', it.gemstone.depthPct ? `Depth ${it.gemstone.depthPct}` : '']
+          [
+            it.gemstone.tablePct ? `Table ${it.gemstone.tablePct}` : '',
+            it.gemstone.depthPct ? `Depth ${it.gemstone.depthPct}` : '',
+            it.gemstone.girdle ? `Girdle: ${it.gemstone.girdle}` : '',
+            it.gemstone.culet ? `Culet: ${it.gemstone.culet}` : '',
+          ]
             .filter(Boolean)
             .join(' · '),
-        ],
-        [
-          'Girdle / Culet',
-          [it.gemstone.girdle, it.gemstone.culet ? `Culet: ${it.gemstone.culet}` : ''].filter(Boolean).join(' · '),
         ],
         ['Color / Clarity', [it.gemstone.color, it.gemstone.clarity].filter(Boolean).join(' · ')],
         ['Fancy', [it.gemstone.fancyIntensity, it.gemstone.fancyHue].filter(Boolean).join(' ')],
@@ -534,7 +571,7 @@ export function renderDossierCard(containerEl, state, data) {
             .join(' '),
         ],
         ['Report Comments', it.labReport.reportComments],
-        ['Notes', it.notes],
+        ['Notes', formatDossierNotesDisplay(it)],
       ]);
       if (!kv) return '';
       const ocrBadge = it.gemstone.ocrExtracted && Number(it.gemstone.ocrPopulatedCount ?? 1) > 0
