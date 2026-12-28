@@ -38,7 +38,7 @@ const CHAT_SESSION_TTL_SEC = 20 * 60;     // 20-minute HMAC chat session pass TT
 const CHAT_SESSION_MAX_TURNS = 25;        // Strict per-session turn cap
 
 const OCR_PROVENANCE_DISCLAIMER =
-  'Extracted from uploaded report — client-verified, pending physical lab verification by Rayan Gems Inc.';
+  'Preliminary AI extraction — please verify every field against the original report. Physical inspection and independent laboratory verification by Rayan Gems Inc. are always required; zero binding online valuations.';
 
 // Soft per-isolate sliding-window rate limiter (zero external state cost)
 const rateBuckets = new Map();

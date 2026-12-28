@@ -150,7 +150,8 @@ export function buildDossierPayload(state, data) {
           item.ocrExtracted || (item.laboratory && item.laboratory !== 'NONE')
             ? 'certificate_stated'
             : item.observationBasis || 'client_reported',
-        ocrExtracted: Boolean(item.ocrExtracted),
+        ocrExtracted: Boolean(item.ocrExtracted && Number(item.ocrPopulatedCount || 0) > 0),
+        ocrPopulatedCount: Number(item.ocrPopulatedCount || 0),
       },
       jewelry: {
         metal: item.metal,
@@ -502,7 +503,7 @@ export function renderDossierCard(containerEl, state, data) {
         ['Item Type', it.itemType],
         ['Stone', it.gemstone.speciesOrVariety],
         ['Shape / Cut', it.gemstone.shapeOrCut],
-        ['Weight / Size', it.gemstone.caratOrDimensions],
+        ['Weight / Size', it.gemstone.caratOrDimensions || it.jewelry.pieceCountOrGrossWeight],
         ['Measurements', it.gemstone.measurements],
         [
           'Proportions',
@@ -536,10 +537,10 @@ export function renderDossierCard(containerEl, state, data) {
         ['Notes', it.notes],
       ]);
       if (!kv) return '';
-      const ocrBadge = it.gemstone.ocrExtracted
+      const ocrBadge = it.gemstone.ocrExtracted && Number(it.gemstone.ocrPopulatedCount ?? 1) > 0
         ? `<div class="ocr-provenance-badge" style="margin-top:0.55rem;">
             <span class="ocr-provenance-tag">certificate_stated</span>
-            <span>Extracted from uploaded report — client-verified, pending physical lab verification by Rayan Gems Inc.</span>
+            <span>Preliminary AI extraction — please verify every field against the original report. Physical inspection and independent lab verification by Rayan Gems Inc. are always required; zero binding online valuations.</span>
           </div>`
         : '';
       return `

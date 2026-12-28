@@ -247,8 +247,8 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
           <div class="ocr-provenance-badge" role="status">
             <span class="ocr-provenance-tag">certificate_stated</span>
             <span>
-              <strong>Preliminary AI-extracted fields (${Number(item.ocrPopulatedCount)} populated${item.ocrSourceFile ? ` from ${escapeHtml(item.ocrSourceFile)}` : ''})</strong> —
-              please review every field before submission. Physical inspection and lab verification by Rayan Gems Inc. are always required; zero binding online valuations.
+              <strong>Extracted from uploaded report${item.ocrSourceFile ? ` (${escapeHtml(item.ocrSourceFile)})` : ''} (${Number(item.ocrPopulatedCount)} fields)</strong> —
+              preliminary AI extraction — please verify every field against the original report. Physical inspection and independent lab verification by Rayan Gems Inc. are always required; zero binding online valuations.
             </span>
           </div>
         </div>

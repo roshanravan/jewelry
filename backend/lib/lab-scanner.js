@@ -6,10 +6,14 @@
  *   2. Hardened JSON response extraction (handles string/object outputs, strips fences,
  *      slices first '{' to last '}').
  *   3. Hybrid digital-PDF embedded text + Vision diagram normalization:
- *      - Preserves clarity verbatim (FL, IF, VVS1, VVS2, VS1, VS2, SI1, SI2, I1, I2, I3)
- *        — NEVER shortens VVS1/VVS2 to VS1/VS2.
- *      - Distinguishes GIA proportion diagram values (top horizontal crown bar = table_pct,
- *        vertical table-to-culet line = depth_pct).
+ *      - Strips repeating GIA security microprint noise before extraction/LLM calls.
+ *      - Parses GIA dotted leader lines ("GIA Report Number ........... 15881577")
+ *        and standalone report dates ("November 26, 2025" -> "2025-11-26").
+ *      - Accepts both canonical snake_case (lab_issuer, cert_number, shape_cut, ...)
+ *        and camelCase (lab, reportNumber, cutShape, ...) AI response keys.
+ *      - Sanitizes literal "null", "undefined", "n/a" placeholders (preserving "None"
+ *        strictly for fluorescence and culet).
+ *      - Preserves clarity verbatim (FL..I3) — NEVER shortens VVS1/VVS2 to VS1/VS2.
  *      - Preserves full shape strings ("Square Emerald Cut"), full girdle strings
  *        ("Thick - Very Thick (polished)"), and maps "none" culet to "None".
  *   4. Cloudflare Workers AI execution:
@@ -31,6 +35,7 @@ export const EXTRACTED_FIELD_KEYS = [
   'color',
   'clarity',
   'cutShape',
+  'cutGrade',
   'measurements',
   'table_pct',
   'depth_pct',
@@ -43,6 +48,32 @@ export const EXTRACTED_FIELD_KEYS = [
   'treatment',
   'comments',
 ];
+
+/** Maps each canonical camelCase key to all accepted snake_case / model alias keys */
+const FIELD_ALIASES = {
+  lab: ['lab', 'lab_issuer', 'laboratory', 'issuer'],
+  reportNumber: ['reportNumber', 'cert_number', 'report_number', 'certificate_number', 'report_no'],
+  reportDate: ['reportDate', 'report_date', 'date', 'issue_date'],
+  stoneType: ['stoneType', 'stone_type', 'species', 'variety', 'identification', 'gemstone'],
+  caratWeight: ['caratWeight', 'carat_weight', 'carat', 'weight'],
+  color: ['color', 'color_grade', 'colour', 'fancy_color'],
+  clarity: ['clarity', 'clarity_grade'],
+  cutShape: ['cutShape', 'shape_cut', 'shape', 'shape_and_cutting_style', 'cut_shape'],
+  cutGrade: ['cutGrade', 'cut_grade'],
+  measurements: ['measurements', 'measurements_mm', 'dimensions', 'dimensions_mm'],
+  table_pct: ['table_pct', 'tablePct', 'table', 'table_percent'],
+  depth_pct: ['depth_pct', 'depthPct', 'depth', 'total_depth_pct', 'depth_percent'],
+  polish: ['polish'],
+  symmetry: ['symmetry'],
+  fluorescence: ['fluorescence', 'fluor'],
+  girdle: ['girdle'],
+  culet: ['culet'],
+  origin: ['origin', 'geographic_origin'],
+  treatment: ['treatment', 'treatment_status', 'enhancement'],
+  comments: ['comments', 'inscriptions', 'inscription', 'notes'],
+};
+
+const ALL_RECOGNIZED_KEYS = Array.from(new Set(Object.values(FIELD_ALIASES).flat()));
 
 const CLARITY_VERBATIM_MAP = new Map([
   ['fl', 'FL'],
@@ -75,6 +106,21 @@ const CLARITY_VERBATIM_MAP = new Map([
   ['i 3', 'I3'],
 ]);
 
+const MONTHS = {
+  january: '01',
+  february: '02',
+  march: '03',
+  april: '04',
+  may: '05',
+  june: '06',
+  july: '07',
+  august: '08',
+  september: '09',
+  october: '10',
+  november: '11',
+  december: '12',
+};
+
 let isolateRulesCache = { rules: null, expiresAt: 0, source: 'bundled' };
 
 export function getBundledScannerRules() {
@@ -83,6 +129,63 @@ export function getBundledScannerRules() {
 
 export function getConciergeManifest() {
   return CONCIERGE_MANIFEST;
+}
+
+/**
+ * Strips literal "null", "undefined", "n/a", and empty placeholders.
+ * Preserves "None" strictly when allowNone is true (fluorescence & culet).
+ */
+export function sanitizeOcrValue(val, { allowNone = false } = {}) {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'object') return '';
+  const s = String(val).replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const lower = s.toLowerCase();
+  if (['null', 'undefined', 'n/a', 'na', 'nil', 'unknown', 'not stated', 'not reported', '-', '—', '--'].includes(lower)) {
+    return '';
+  }
+  if (!allowNone && lower === 'none') {
+    return '';
+  }
+  return s;
+}
+
+/**
+ * Strips repeating GIA / lab security microprint blocks (which can consume 2,000+ chars
+ * at the top of digital GIA PDFs) so both deterministic regexes and Vision/LLM models
+ * receive crisp, high-signal grading text.
+ */
+export function stripMicroprintNoise(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/);
+  const kept = [];
+  for (const line of lines) {
+    const clean = line.trim();
+    if (!clean) continue;
+    // Drop microprint lines repeating "GEMOLOGICAL INSTITUTE OF AMERICA" 2+ times
+    const giaRepeats = (clean.match(/GEMOLOGICAL\s+INSTITUTE\s+OF\s+AMERICA/gi) || []).length;
+    if (giaRepeats >= 2) continue;
+    kept.push(clean);
+  }
+  return kept.join('\n');
+}
+
+export function normalizeReportDate(rawDate) {
+  const s = sanitizeOcrValue(rawDate);
+  if (!s) return '';
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) {
+    return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+  }
+  const named = s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (named) {
+    const mm = MONTHS[named[1].toLowerCase()];
+    if (mm) return `${named[3]}-${mm}-${named[2].padStart(2, '0')}`;
+  }
+  const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (us) {
+    return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+  }
+  return s.slice(0, 40);
 }
 
 /**
@@ -171,7 +274,6 @@ export function parseModelJsonResponse(raw) {
     return { ok: false, parsed: null, parseError: 'Empty model output', preview: '' };
   }
 
-  // Unwrap nested Workers AI / OpenAI envelope shapes
   let unwrapped = raw;
   if (typeof unwrapped === 'object' && unwrapped !== null) {
     if (typeof unwrapped.isLabCertificate === 'boolean' || (unwrapped.extracted && typeof unwrapped.extracted === 'object')) {
@@ -189,8 +291,7 @@ export function parseModelJsonResponse(raw) {
       if (typeof unwrapped.isLabCertificate === 'boolean' || (unwrapped.extracted && typeof unwrapped.extracted === 'object')) {
         return { ok: true, parsed: unwrapped, parseError: '', preview: '' };
       }
-      // Some models return flat extracted keys directly as a pre-parsed object
-      const hasAnyField = EXTRACTED_FIELD_KEYS.some((k) => unwrapped[k] !== undefined);
+      const hasAnyField = ALL_RECOGNIZED_KEYS.some((k) => unwrapped[k] !== undefined);
       if (hasAnyField) {
         return {
           ok: true,
@@ -208,8 +309,6 @@ export function parseModelJsonResponse(raw) {
   }
 
   const preview = text.replace(/\s+/g, ' ').slice(0, 180);
-
-  // Strip ```json ... ``` or ``` ... ``` fences
   const fenceStripped = text
     .replace(/```(?:json)?\s*/gi, '')
     .replace(/```/g, '')
@@ -227,11 +326,10 @@ export function parseModelJsonResponse(raw) {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
       return { ok: false, parsed: null, parseError: 'Parsed JSON is not an object', preview };
     }
-    // Support both canonical envelope { isLabCertificate, extracted } and flat field objects
     if (typeof obj.isLabCertificate === 'boolean' || (obj.extracted && typeof obj.extracted === 'object')) {
       return { ok: true, parsed: obj, parseError: '', preview: '' };
     }
-    const hasFlat = EXTRACTED_FIELD_KEYS.some((k) => obj[k] !== undefined);
+    const hasFlat = ALL_RECOGNIZED_KEYS.some((k) => obj[k] !== undefined);
     if (hasFlat) {
       return {
         ok: true,
@@ -252,7 +350,7 @@ export function parseModelJsonResponse(raw) {
 }
 
 export function normalizeLabCode(rawLab, rules = BUNDLED_SCANNER_RULES) {
-  const s = String(rawLab || '').trim();
+  const s = sanitizeOcrValue(rawLab);
   if (!s) return '';
   const lower = s.toLowerCase().replace(/ü/g, 'u');
   const issuers = Array.isArray(rules?.lab_issuers) ? rules.lab_issuers : BUNDLED_SCANNER_RULES.lab_issuers;
@@ -267,25 +365,31 @@ export function normalizeLabCode(rawLab, rules = BUNDLED_SCANNER_RULES) {
 }
 
 export function normalizeClarityVerbatim(rawClarity) {
-  const s = String(rawClarity || '').trim();
+  const s = sanitizeOcrValue(rawClarity);
   if (!s) return '';
   const key = s.toLowerCase().replace(/\s+/g, ' ');
   if (CLARITY_VERBATIM_MAP.has(key)) return CLARITY_VERBATIM_MAP.get(key);
-  // Match exact token without ever shortening VVS1/VVS2 -> VS1/VS2
   const m = s.match(/\b(VVS[12]|VS[12]|SI[12]|IF|FL|I[123])\b/i);
   if (m) return m[1].toUpperCase();
   return s.slice(0, 60);
 }
 
 export function normalizeCulet(rawCulet) {
-  const s = String(rawCulet || '').trim();
+  const s = sanitizeOcrValue(rawCulet, { allowNone: true });
   if (!s) return '';
   if (/^none(?:\s*\(pointed\))?$/i.test(s) || /^pointed$/i.test(s)) return 'None';
   return s.slice(0, 60);
 }
 
+export function normalizeFluorescence(rawFluor) {
+  const s = sanitizeOcrValue(rawFluor, { allowNone: true });
+  if (!s) return '';
+  if (/^none$/i.test(s)) return 'None';
+  return s.slice(0, 60);
+}
+
 export function normalizePercentage(rawPct) {
-  const s = String(rawPct || '').trim();
+  const s = sanitizeOcrValue(rawPct);
   if (!s) return '';
   const m = s.match(/(\d{1,2}(?:\.\d{1,2})?)\s*%?/);
   if (!m) return '';
@@ -293,7 +397,7 @@ export function normalizePercentage(rawPct) {
 }
 
 export function normalizeCaratWeight(rawCarat) {
-  const s = String(rawCarat || '').trim();
+  const s = sanitizeOcrValue(rawCarat);
   if (!s) return '';
   const m = s.match(/(\d+(?:\.\d{1,3})?)\s*(?:ct|cts|carat|carats)?\b/i);
   if (m) return `${m[1]} ct`;
@@ -301,7 +405,7 @@ export function normalizeCaratWeight(rawCarat) {
 }
 
 export function normalizeMeasurements(rawMeas) {
-  const s = String(rawMeas || '').trim();
+  const s = sanitizeOcrValue(rawMeas);
   if (!s) return '';
   const m = s.match(/(\d+(?:\.\d+)?)\s*[-x×]\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:mm)?/i);
   if (m) return `${m[1]} × ${m[2]} × ${m[3]} mm`;
@@ -310,13 +414,15 @@ export function normalizeMeasurements(rawMeas) {
 
 /**
  * Deterministic extractor for embedded text extracted via pdfjs-dist page.getTextContent().
- * Guarantees exact string fidelity for digital GIA/GRS/SSEF/AGL/IGI/HRD/Gübelin/Lotus PDFs
- * while leaving diagram-only values (like table_pct/depth_pct if not printed in text) for Vision.
+ * Handles GIA dotted leader lines ("GIA Report Number ........ 15881577"), standalone dates
+ * ("November 26, 2025"), and repeating microprint noise while preserving verbatim strings.
  */
 export function extractDeterministicFromText(embeddedText, rules = BUNDLED_SCANNER_RULES) {
-  const text = String(embeddedText || '');
+  const text = stripMicroprintNoise(embeddedText);
   if (text.trim().length < 25) return {};
 
+  // Separator pattern supporting colons, spaces, and GIA multi-dot leader lines (e.g. "........")
+  const SEP = String.raw`[\s.:·…_-]*[\s.:·…]\s*`;
   const out = {};
 
   // Lab detection
@@ -329,100 +435,134 @@ export function extractDeterministicFromText(embeddedText, rules = BUNDLED_SCANN
   else if (/\bIGI\b|International Gemological Institute/i.test(text)) out.lab = 'IGI';
   else if (/\bHRD\b|HRD Antwerp/i.test(text)) out.lab = 'HRD';
 
-  // Report number
+  // Report number (supports multi-dot GIA leader lines!)
   const repMatch = text.match(
-    /(?:GIA\s+)?Report\s*(?:Number|No\.?|#)\s*[:.]?\s*([A-Z0-9-]{5,20})/i
+    new RegExp(`(?:GIA\\s+)?Report\\s*(?:Number|No\\.?|#)${SEP}([A-Z0-9-]{5,20})`, 'i')
   );
   if (repMatch) out.reportNumber = repMatch[1].trim();
 
-  // Report date
-  const dateMatch = text.match(
-    /(?:Report\s+Date|Date)\s*[:.]?\s*([A-Z][a-z]+\s+\d{1,2},\s+\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})/i
-  );
-  if (dateMatch) out.reportDate = dateMatch[1].trim();
+  // Report date (labeled OR GIA standalone "November 26, 2025" line)
+  const dateMatch =
+    text.match(
+      new RegExp(
+        `(?:Report\\s+Date|Date)${SEP}([A-Z][a-z]+\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\/\\d{1,2}\\/\\d{4})`,
+        'i'
+      )
+    ) ||
+    text.match(
+      /(?:^|\n)\s*((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4})\s*(?:\n|$)/i
+    );
+  if (dateMatch) out.reportDate = normalizeReportDate(dateMatch[1]);
 
   // Stone type
   if (/Natural\s+Diamond|GIA\s+Natural\s+Diamond/i.test(text)) out.stoneType = 'Natural Diamond';
   else if (/Laboratory[- ]Grown\s+Diamond/i.test(text)) out.stoneType = 'Laboratory-Grown Diamond';
   else {
-    const speciesMatch = text.match(/(?:Species|Identification|Variety)\s*[:.]?\s*([^\n]{3,60})/i);
-    if (speciesMatch) out.stoneType = speciesMatch[1].trim();
+    const speciesMatch = text.match(new RegExp(`(?:Species|Identification|Variety)${SEP}([^\\n]{3,60})`, 'i'));
+    if (speciesMatch) out.stoneType = speciesMatch[1].replace(/^\.+\s*/, '').trim();
   }
 
   // Shape and Cutting Style (keep full string, e.g. "Square Emerald Cut")
-  const shapeMatch = text.match(
-    /Shape\s*(?:and|&)\s*Cutting\s*Style\s*[:.]?\s*([^\n]{3,64})/i
-  ) || text.match(/(?:^|\n)\s*Shape\s*[:.]?\s*([^\n]{3,64})/i);
+  const shapeMatch =
+    text.match(new RegExp(`Shape\\s*(?:and|&)\\s*Cutting\\s*Style${SEP}([^\\n]{3,64})`, 'i')) ||
+    text.match(new RegExp(`(?:^|\\n)\\s*Shape${SEP}([^\\n]{3,64})`, 'i'));
   if (shapeMatch) {
-    out.cutShape = shapeMatch[1].replace(/\s{2,}.*$/, '').trim();
+    out.cutShape = shapeMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
   }
 
   // Measurements
   const measMatch = text.match(
-    /Measurements\s*[:.]?\s*(\d+(?:\.\d+)?\s*[-x×]\s*\d+(?:\.\d+)?\s*[x×]\s*\d+(?:\.\d+)?\s*mm)/i
+    new RegExp(`Measurements${SEP}(\\d+(?:\\.\\d+)?\\s*[-x×]\\s*\\d+(?:\\.\\d+)?\\s*[x×]\\s*\\d+(?:\\.\\d+)?\\s*mm)`, 'i')
   );
   if (measMatch) out.measurements = normalizeMeasurements(measMatch[1]);
 
   // Carat Weight
-  const ctMatch = text.match(/Carat\s*Weight\s*[:.]?\s*(\d+(?:\.\d{1,3})?\s*(?:carat|carats|ct)?)/i);
+  const ctMatch = text.match(
+    new RegExp(`Carat\\s*Weight${SEP}(\\d+(?:\\.\\d{1,3})?\\s*(?:carat|carats|ct)?)`, 'i')
+  );
   if (ctMatch) out.caratWeight = normalizeCaratWeight(ctMatch[1]);
 
   // Color Grade
-  const colorMatch = text.match(/Color\s*Grade\s*[:.]?\s*([A-Z](?:\s*[-–]\s*[A-Z])?|Fancy[^\n]{2,40})/i);
+  const colorMatch = text.match(
+    new RegExp(`Color\\s*Grade${SEP}([A-Z](?:\\s*[-–]\\s*[A-Z])?|Fancy[^\\n]{2,40})`, 'i')
+  );
   if (colorMatch) out.color = colorMatch[1].trim();
 
   // Clarity Grade — verbatim! Match VVS1/VVS2 BEFORE VS1/VS2
-  const clarMatch = text.match(/Clarity\s*Grade\s*[:.]?\s*(VVS[12]|VS[12]|SI[12]|IF|FL|I[123])\b/i);
+  const clarMatch = text.match(
+    new RegExp(`Clarity\\s*Grade${SEP}(VVS[12]|VS[12]|SI[12]|IF|FL|I[123])\\b`, 'i')
+  );
   if (clarMatch) out.clarity = normalizeClarityVerbatim(clarMatch[1]);
 
+  // Cut Grade (Round Brilliants)
+  const cutMatch = text.match(
+    new RegExp(`Cut\\s*Grade${SEP}(Excellent|Very Good|Good|Fair|Poor)\\b`, 'i')
+  );
+  if (cutMatch) out.cutGrade = cutMatch[1].trim();
+
   // Proportions (Table & Depth if present in text)
-  const tableMatch = text.match(/\bTable\s*[:.]?\s*(\d{2}(?:\.\d)?\s*%)/i);
+  const tableMatch = text.match(new RegExp(`\\bTable${SEP}(\\d{2}(?:\\.\\d)?\\s*%)`, 'i'));
   if (tableMatch) out.table_pct = normalizePercentage(tableMatch[1]);
 
-  const depthMatch = text.match(/\b(?:Total\s+)?Depth\s*[:.]?\s*(\d{2}(?:\.\d)?\s*%)/i);
+  const depthMatch = text.match(new RegExp(`\\b(?:Total\\s+)?Depth${SEP}(\\d{2}(?:\\.\\d)?\\s*%)`, 'i'));
   if (depthMatch) out.depth_pct = normalizePercentage(depthMatch[1]);
 
   // Polish, Symmetry, Fluorescence
-  const polMatch = text.match(/\bPolish\s*[:.]?\s*(Excellent|Very Good|Good|Fair|Poor)\b/i);
+  const polMatch = text.match(new RegExp(`\\bPolish${SEP}(Excellent|Very Good|Good|Fair|Poor)\\b`, 'i'));
   if (polMatch) out.polish = polMatch[1].trim();
 
-  const symMatch = text.match(/\bSymmetry\s*[:.]?\s*(Excellent|Very Good|Good|Fair|Poor)\b/i);
+  const symMatch = text.match(new RegExp(`\\bSymmetry${SEP}(Excellent|Very Good|Good|Fair|Poor)\\b`, 'i'));
   if (symMatch) out.symmetry = symMatch[1].trim();
 
-  const flMatch = text.match(/\bFluorescence\s*[:.]?\s*([^\n]{3,40})/i);
-  if (flMatch) out.fluorescence = flMatch[1].replace(/\s{2,}.*$/, '').trim();
+  const flMatch = text.match(new RegExp(`\\bFluorescence${SEP}([^\\n]{3,40})`, 'i'));
+  if (flMatch) out.fluorescence = normalizeFluorescence(flMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim());
 
   // Girdle (preserve full string, e.g., "Thick - Very Thick (polished)")
-  const girdleMatch = text.match(/\bGirdle\s*[:.]?\s*([^\n]{3,70})/i);
-  if (girdleMatch) out.girdle = girdleMatch[1].replace(/\s{2,}.*$/, '').trim();
+  const girdleMatch = text.match(new RegExp(`\\bGirdle${SEP}([^\\n]{3,70})`, 'i'));
+  if (girdleMatch) out.girdle = girdleMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
 
   // Culet ("none" -> "None")
-  const culetMatch = text.match(/\bCulet\s*[:.]?\s*([^\n]{3,40})/i);
-  if (culetMatch) out.culet = normalizeCulet(culetMatch[1].replace(/\s{2,}.*$/, '').trim());
+  const culetMatch = text.match(new RegExp(`\\bCulet${SEP}([^\\n]{3,40})`, 'i'));
+  if (culetMatch) out.culet = normalizeCulet(culetMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim());
 
   // Origin & Treatment
-  const origMatch = text.match(/\b(?:Geographic\s+)?Origin\s*[:.]?\s*([^\n]{3,50})/i);
-  if (origMatch) out.origin = origMatch[1].replace(/\s{2,}.*$/, '').trim();
+  const origMatch = text.match(new RegExp(`\\b(?:Geographic\\s+)?Origin${SEP}([^\\n]{3,50})`, 'i'));
+  if (origMatch) out.origin = origMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
 
-  const trMatch = text.match(/\b(?:Treatment|Enhancement)\s*[:.]?\s*([^\n]{3,90})/i);
-  if (trMatch) out.treatment = trMatch[1].replace(/\s{2,}.*$/, '').trim();
+  const trMatch = text.match(new RegExp(`\\b(?:Treatment|Enhancement)${SEP}([^\\n]{3,90})`, 'i'));
+  if (trMatch) out.treatment = trMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
 
-  const commMatch = text.match(/\bComments\s*[:.]?\s*([^\n]{4,180})/i);
-  if (commMatch) out.comments = commMatch[1].trim();
+  // Comments & Inscriptions
+  const commMatch = text.match(new RegExp(`\\bComments${SEP}([^\\n]{4,180})`, 'i'));
+  const inscMatch = text.match(/Inscription\(s\)\s*[:.]?\s*([^\n]{3,80})/i);
+  const notesBits = [];
+  if (inscMatch) notesBits.push(`Inscription(s): ${inscMatch[1].trim()}`);
+  if (commMatch) notesBits.push(commMatch[1].trim());
+  if (notesBits.length) out.comments = notesBits.join(' | ');
 
   if (out.lab) out.lab = normalizeLabCode(out.lab, rules);
   return out;
 }
 
+function readAiFieldAlias(aiEx, canonicalKey) {
+  const aliases = FIELD_ALIASES[canonicalKey] || [canonicalKey];
+  const allowNone = canonicalKey === 'fluorescence' || canonicalKey === 'culet';
+  for (const alias of aliases) {
+    const val = sanitizeOcrValue(aiEx[alias], { allowNone });
+    if (val) return val;
+  }
+  return '';
+}
+
 /**
  * Merges and normalizes AI-extracted JSON + deterministic embedded-text fidelity safeguards.
+ * Accepts both camelCase and canonical snake_case AI keys; sanitizes literal "null"/"undefined".
  * Never returns green success when populatedCount === 0.
  */
 export function normalizeLabExtraction(parseResult, embeddedText = '', rules = BUNDLED_SCANNER_RULES) {
   const det = extractDeterministicFromText(embeddedText, rules);
   const detCount = Object.values(det).filter((v) => String(v || '').trim()).length;
 
-  // If AI output failed to parse AND we have no deterministic text fallback -> diagnostic warning
   if (!parseResult?.ok && detCount === 0) {
     const empty = {};
     for (const k of EXTRACTED_FIELD_KEYS) empty[k] = '';
@@ -434,6 +574,7 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
       diagnosticReason: parseResult?.parseError || 'No structured certificate fields could be parsed from the model response.',
       rawPreview: parseResult?.preview || '',
       extracted: empty,
+      canonical: {},
     };
   }
 
@@ -453,6 +594,7 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
       diagnosticReason: '',
       rawPreview: '',
       extracted: empty,
+      canonical: {},
     };
   }
 
@@ -460,7 +602,6 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
   const extracted = {};
 
   // Text-fidelity priority keys: embedded digital PDF text beats small vision model typos
-  // (e.g. prevents VVS1 -> VS1 truncation or clipped shape/girdle strings)
   const textPriorityKeys = new Set([
     'lab',
     'reportNumber',
@@ -469,6 +610,7 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
     'color',
     'clarity',
     'cutShape',
+    'cutGrade',
     'measurements',
     'girdle',
     'culet',
@@ -478,24 +620,52 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
   ]);
 
   for (const key of EXTRACTED_FIELD_KEYS) {
-    const aiVal = String(aiEx[key] ?? '').trim();
-    const detVal = String(det[key] ?? '').trim();
+    const allowNone = key === 'fluorescence' || key === 'culet';
+    const aiVal = readAiFieldAlias(aiEx, key);
+    const detVal = sanitizeOcrValue(det[key], { allowNone });
     let val = textPriorityKeys.has(key) && detVal ? detVal : aiVal || detVal;
 
     if (key === 'lab' && val) val = normalizeLabCode(val, rules);
+    else if (key === 'reportDate' && val) val = normalizeReportDate(val);
     else if (key === 'clarity' && val) val = normalizeClarityVerbatim(val);
     else if (key === 'culet' && val) val = normalizeCulet(val);
+    else if (key === 'fluorescence' && val) val = normalizeFluorescence(val);
     else if (key === 'table_pct' && val) val = normalizePercentage(val);
     else if (key === 'depth_pct' && val) val = normalizePercentage(val);
     else if (key === 'caratWeight' && val) val = normalizeCaratWeight(val);
     else if (key === 'measurements' && val) val = normalizeMeasurements(val);
 
-    extracted[key] = val.slice(0, 240);
+    extracted[key] = sanitizeOcrValue(val, { allowNone }).slice(0, 240);
   }
+
+  const canonical = {
+    lab_issuer: extracted.lab,
+    cert_number: extracted.reportNumber,
+    report_date: extracted.reportDate,
+    species: extracted.stoneType,
+    variety: extracted.stoneType,
+    shape_cut: extracted.cutShape,
+    carat_weight: extracted.caratWeight,
+    measurements_mm: extracted.measurements,
+    color_grade: extracted.color,
+    clarity_grade: extracted.clarity,
+    cut_grade: extracted.cutGrade,
+    polish: extracted.polish,
+    symmetry: extracted.symmetry,
+    fluorescence: extracted.fluorescence,
+    depth_pct: extracted.depth_pct,
+    table_pct: extracted.table_pct,
+    girdle: extracted.girdle,
+    culet: extracted.culet,
+    origin: extracted.origin,
+    treatment_status: extracted.treatment,
+    comments: extracted.comments,
+  };
 
   const populatedCount = EXTRACTED_FIELD_KEYS.filter((k) => Boolean(extracted[k])).length;
 
   if (populatedCount === 0) {
+    const rawKeys = Object.keys(aiEx || {}).slice(0, 12).join(', ');
     return {
       isLabCertificate: true,
       refusalReason: '',
@@ -503,9 +673,10 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
       populatedCount: 0,
       diagnosticReason:
         parseResult?.parseError ||
-        'Scanner returned 0 readable certificate fields. Try a sharper Page 1 scan, check file clarity, or enter the report number manually.',
+        `Scanner returned 0 readable certificate fields${rawKeys ? ` (raw keys: ${rawKeys})` : ''}. Try a sharper Page 1 scan or enter the report number manually.`,
       rawPreview: parseResult?.preview || '',
       extracted,
+      canonical,
     };
   }
 
@@ -517,6 +688,7 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
     diagnosticReason: '',
     rawPreview: '',
     extracted,
+    canonical,
   };
 }
 
@@ -550,12 +722,12 @@ export async function runWorkersAiWithFallback({
   const maxTokens = Math.max(1024, Number(cfg.max_tokens || 1280));
   const systemPrompt = String(rules?.extraction_prompt || BUNDLED_SCANNER_RULES.extraction_prompt);
 
-  const hasText = String(extractedText || '').trim().length >= 40;
+  const cleanText = stripMicroprintNoise(extractedText);
+  const hasText = cleanText.trim().length >= 40;
   const userInstruction = hasText
-    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct) and confirm this is a lab certificate. Return ONLY strict JSON.`
+    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${cleanText.slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct, girdle, culet) and confirm this is a lab certificate. Return ONLY strict JSON.`
     : 'Inspect the attached Page 1 certificate image. If it is an official gemological lab report, extract ONLY visibly printed fields into strict JSON. If it is a jewelry/gemstone photo, set isLabCertificate to false.';
 
-  // Gemma 4 uses OpenAI-compatible multimodal content array + max_completion_tokens
   const gemmaUserContent = [{ type: 'text', text: userInstruction }];
   if (imageBase64 && mimeType && mimeType.startsWith('image/')) {
     gemmaUserContent.push({
@@ -568,7 +740,6 @@ export async function runWorkersAiWithFallback({
     { role: 'user', content: gemmaUserContent },
   ];
 
-  // Attempt 1: Primary Gemma 4 26B vision-reasoning model (max_completion_tokens)
   let primaryErr = null;
   try {
     const raw = await aiBinding.run(primaryModel, {
@@ -585,8 +756,6 @@ export async function runWorkersAiWithFallback({
     primaryErr = err;
   }
 
-  // Attempt 2: Fallback Llama 3.2 11B Vision Instruct with native top-level `image` + `max_tokens`
-  // and automatic one-shot `{ prompt: 'agree' }` retry on Cloudflare error 5016
   const llamaInput = {
     messages: [
       { role: 'system', content: systemPrompt },

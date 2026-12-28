@@ -30,6 +30,7 @@ import {
 } from './flows.js';
 import { bindUploaderEvents } from './uploader.js';
 import { prepareLabScanPayload } from './pdf-hybrid.js';
+import { applyLabOcrToItem } from './ocr-mapper.js';
 import { createHallmarkDecoder } from './helpers.js';
 import { createAiDesk } from './ai-desk.js';
 import { initTurnstile, initWebAnalytics, getTurnstileToken, warmTurnstileToken, isTurnstileErrorResponse } from './turnstile.js';
@@ -691,94 +692,39 @@ async function handleLabOcrScan(file, btnEl) {
       return;
     }
 
-    const ex = json.extracted || {};
-    let applied = 0;
-    const setIf = (key, val) => {
-      if (val && String(val).trim()) {
-        item[key] = String(val).trim();
-        applied++;
-      }
-    };
+    const ex = { ...(json.canonical || {}), ...(json.extracted || {}) };
+    const { appliedFieldCount } = applyLabOcrToItem(item, ex, {
+      mode: STATE.mode,
+      data: DATA,
+    });
 
-    const validLabs = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'LOTUS', 'HRD', 'IGI', 'OTHER']);
-    if (ex.lab) {
-      const normLab = String(ex.lab).toUpperCase().replace('Ü', 'U').trim();
-      setIf('laboratory', validLabs.has(normLab) ? normLab : 'OTHER');
-    }
-    setIf('reportNumber', ex.reportNumber);
-    setIf('reportDate', ex.reportDate);
-    setIf('caratOrDimensions', ex.caratWeight);
-    setIf('color', ex.color);
-    setIf('clarity', ex.clarity);
-    setIf('shapeOrCut', ex.cutShape);
-    setIf('originPreferenceOrClaim', ex.origin);
-    setIf('fluorescence', ex.fluorescence);
-    setIf('ocrMeasurements', ex.measurements);
-    setIf('ocrTablePct', ex.table_pct);
-    setIf('ocrDepthPct', ex.depth_pct);
-    setIf('ocrPolish', ex.polish);
-    setIf('ocrSymmetry', ex.symmetry);
-    setIf('ocrGirdle', ex.girdle);
-    setIf('ocrCulet', ex.culet);
-    setIf('ocrComments', ex.comments);
-
-    if (ex.stoneType) {
-      const needle = ex.stoneType.toLowerCase();
-      const matchedGem = (DATA?.gemstones?.gemstones || []).find(
-        (g) => needle.includes(g.retail_label.split('(')[0].trim().toLowerCase()) || g.retail_label.toLowerCase().includes(needle)
-      );
-      if (matchedGem) {
-        setIf('speciesOrVariety', matchedGem.retail_label);
-      } else if (needle.includes('diamond')) {
-        if (!item.category) setIf('category', needle.includes('fancy') ? 'Fancy Color Diamond' : 'Natural Diamond');
-        else setIf('speciesOrVariety', ex.stoneType);
-      } else {
-        setIf('speciesOrVariety', 'Other');
-        setIf('speciesOther', ex.stoneType);
-      }
-    }
-
-    if (ex.treatment) {
-      const trLower = ex.treatment.toLowerCase();
-      if (trLower.includes('no indications of heating') || trLower.includes('unheated')) {
-        setIf('treatmentStatus', 'unheated');
-      } else if (trLower.includes('no clarity') || trLower.includes('no oil') || trLower.includes('none')) {
-        setIf('treatmentStatus', 'no_oil');
-      } else if (trLower.includes('minor') || trLower.includes('insignificant')) {
-        setIf('treatmentStatus', 'minor_oil');
-      } else if (trLower.includes('resin') || trLower.includes('polymer') || trLower.includes('opticon')) {
-        setIf('treatmentStatus', 'resin_polymer');
-      } else if (trLower.includes('heat')) {
-        setIf('treatmentStatus', 'standard_heat');
-      } else if (trLower.includes('hpht') || trLower.includes('laser')) {
-        setIf('treatmentStatus', 'hpht_clarity');
-      }
-      if (!item.ocrComments.toLowerCase().includes(trLower)) {
-        item.ocrComments = item.ocrComments
-          ? `${item.ocrComments} | Treatment: ${ex.treatment}`
-          : `Treatment: ${ex.treatment}`;
-      }
-    }
-
-    // Strict Zero-Field Guardrail: NEVER show a green success banner when populatedCount === 0!
-    const populatedCount = Number(json.populatedCount ?? applied);
-    if (applied === 0 || populatedCount === 0 || json.status === 'warning') {
+    // Strict Zero-Field Guardrail: count ONLY non-empty values that actually wrote
+    // into visible rendered fields (`appliedFieldCount`). NEVER show CERTIFICATE_STATED when 0!
+    if (appliedFieldCount === 0 || json.status === 'warning') {
       const kb = Math.round(scanFile.size / 1024);
-      const previewBit = json.rawPreview ? ` · Preview: "${String(json.rawPreview).slice(0, 120)}"` : '';
+      const rawKeys = Object.keys(json.extracted || {})
+        .filter((k) => String(json.extracted[k] ?? '').trim() !== '')
+        .slice(0, 8)
+        .join(', ');
+      const previewBit = json.rawPreview
+        ? ` · Preview: "${String(json.rawPreview).slice(0, 120)}"`
+        : rawKeys
+          ? ` · Raw keys: ${rawKeys}`
+          : '';
       const diag =
         json.diagnosticReason ||
-        'No structured certificate fields could be extracted from this file. Try a clearer Page 1 scan or enter the report number manually.';
+        'No visible form fields could be populated from this report. Try a clearer Page 1 scan or enter the report number manually.';
       item.ocrExtracted = false;
       item.ocrPopulatedCount = 0;
-      item.ocrDiagnosticWarning = `${diag} (Payload: ${kb} KB${prepared.renderDims ? `, ${prepared.renderDims}` : ''}, mode: ${prepared.extractionMode}${json.model ? `, model: ${json.model}` : ''}${previewBit})`;
+      item.ocrDiagnosticWarning = `${diag} (Mode: ${STATE.mode}, payload: ${kb} KB${prepared.renderDims ? `, ${prepared.renderDims}` : ''}, extraction: ${prepared.extractionMode}${json.model ? `, model: ${json.model}` : ''}${previewBit})`;
       saveDraft(STATE);
       renderWorkspace();
-      showToast('0 fields extracted — check the diagnostic warning below.');
+      showToast('0 fields populated — check the diagnostic warning below.');
       return;
     }
 
     item.ocrExtracted = true;
-    item.ocrPopulatedCount = applied;
+    item.ocrPopulatedCount = appliedFieldCount;
     item.ocrSourceFile = file.name;
     item.ocrExtractionMode = prepared.extractionMode;
     item.ocrDiagnosticWarning = '';
@@ -787,7 +733,7 @@ async function handleLabOcrScan(file, btnEl) {
 
     saveDraft(STATE);
     renderWorkspace();
-    showToast(`Extracted ${applied} preliminary certificate-stated field(s) — please review carefully.`);
+    showToast(`Populated ${appliedFieldCount} preliminary field(s) — please verify against the original report.`);
   } catch (err) {
     const kb = Math.round((file?.size || 0) / 1024);
     item.ocrExtracted = false;

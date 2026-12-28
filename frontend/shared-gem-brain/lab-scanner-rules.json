@@ -1,7 +1,7 @@
 {
   "schema": "rayan.shared.lab_scanner_rules.v1",
   "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T14:45:00Z",
+  "updated_at": "2026-12-28T15:15:00Z",
   "lab_issuers": [
     { "code": "GIA", "display": "GIA", "aliases": ["GIA", "Gemological Institute of America"] },
     { "code": "GRS", "display": "GRS", "aliases": ["GRS", "GemResearch Swisslab"] },
@@ -55,6 +55,9 @@
       "map_culet_none_to": "None",
       "preserve_full_shape": true,
       "preserve_full_girdle": true,
+      "sanitize_literal_null_and_undefined": true,
+      "preserve_none_only_for": ["fluorescence", "culet"],
+      "accepted_key_conventions": ["camelCase", "snake_case"],
       "gia_diagram_mapping": {
         "top_horizontal_crown_bar": "table_pct",
         "vertical_table_to_culet_line": "depth_pct"
@@ -62,5 +65,5 @@
     }
   },
   "provenance_tag": "certificate_stated",
-  "human_authority_notice": "Preliminary certificate-stated fields extracted for client review only — physical inspection and independent laboratory verification by Rayan Gems Inc. are always required. Zero binding online valuations."
+  "human_authority_notice": "Preliminary AI extraction — please verify every field against the original report. Physical inspection and independent laboratory verification by Rayan Gems Inc. are always required; zero binding online valuations."
 }
