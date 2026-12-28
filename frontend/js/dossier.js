@@ -394,7 +394,15 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
       ['Purchase Price', it.jewelry.purchasePrice],
       ['Condition', it.jewelry.condition],
       ['Piece Count / Gross Wt', it.jewelry.pieceCountOrGrossWeight],
-      ['Lab Report', [it.labReport.laboratory, it.labReport.reportNumber ? `#${it.labReport.reportNumber}` : ''].filter(Boolean).join(' ')],
+      [
+        'Lab Report',
+        [
+          it.labReport.laboratory === 'OTHER' ? 'Other / Unlisted Lab' : it.labReport.laboratory,
+          it.labReport.reportNumber ? `#${it.labReport.reportNumber}` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      ],
       ['Box & Papers', it.labReport.originalBoxPapers],
       ['Item Notes', formatDossierNotesDisplay(it)],
     ]);
@@ -563,7 +571,7 @@ export function renderDossierCard(containerEl, state, data) {
         [
           'Lab Report',
           [
-            it.labReport.laboratory,
+            it.labReport.laboratory === 'OTHER' ? 'Other / Unlisted Lab' : it.labReport.laboratory,
             it.labReport.reportNumber ? `#${it.labReport.reportNumber}` : '',
             it.labReport.reportDate ? `(${it.labReport.reportDate})` : '',
           ]

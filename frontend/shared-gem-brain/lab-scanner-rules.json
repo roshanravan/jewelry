@@ -1,7 +1,7 @@
 {
   "schema": "rayan.shared.lab_scanner_rules.v1",
-  "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T15:15:00Z",
+  "schema_version": "1.1.0",
+  "updated_at": "2026-12-28T15:25:00Z",
   "lab_issuers": [
     { "code": "GIA", "display": "GIA", "aliases": ["GIA", "Gemological Institute of America"] },
     { "code": "GRS", "display": "GRS", "aliases": ["GRS", "GemResearch Swisslab"] },
@@ -9,6 +9,26 @@
     { "code": "AGL", "display": "AGL", "aliases": ["AGL", "American Gemological Laboratories"] },
     { "code": "GUBELIN", "display": "Gübelin", "aliases": ["GUBELIN", "GÜBELIN", "Gubelin", "Gübelin Gem Lab"] },
     { "code": "LOTUS", "display": "Lotus", "aliases": ["LOTUS", "Lotus Gemology"] },
+    {
+      "code": "CDC",
+      "display": "CDC",
+      "name": "C. Dunaigre Consulting GmbH",
+      "aliases": [
+        "C. Dunaigre",
+        "C. Dunaigre Consulting",
+        "Christian Dunaigre",
+        "Dunaigre",
+        "CDC Gem Lab",
+        "C. Dunaigre Gem Lab"
+      ],
+      "hq": "Switzerland (with Bangkok laboratory)",
+      "website": "https://cdgemtestinglab.com/",
+      "verification_url": "https://cdgemtestinglab.com/report-verification/",
+      "report_types": ["colored_gemstone", "jewelry", "addendum"],
+      "excludes_report_types": ["loose_diamond", "pearl"],
+      "report_number_pattern": "^CDC\\s*\\d+[A-Z0-9/&\\-]*$",
+      "disambiguation_note": "Confirm full issuer name 'C. Dunaigre Consulting' on document since other entities also use initials CDC."
+    },
     { "code": "IGI", "display": "IGI", "aliases": ["IGI", "International Gemological Institute"] },
     { "code": "HRD", "display": "HRD", "aliases": ["HRD", "HRD Antwerp"] }
   ],
@@ -31,7 +51,7 @@
     "llama_license_error_code": 5016,
     "llama_license_agree_payload": { "prompt": "agree" }
   },
-  "extraction_prompt": "Extract ONLY printed gemological certificate text into raw JSON (no markdown, no prose). If the file is a jewelry/stone photo rather than an official lab certificate (GIA, GRS, SSEF, AGL, Gübelin, Lotus, IGI, HRD), return {\"isLabCertificate\":false,\"refusalReason\":\"Not an official lab certificate; jewelry photos are never graded visually.\",\"extracted\":{}}. Rules when isLabCertificate=true: 1) Read clarity verbatim (FL, IF, VVS1, VVS2, VS1, VS2, SI1, SI2, I1, I2, I3) — NEVER shorten VVS1/VVS2 to VS1/VS2. 2) On GIA proportion diagrams: top horizontal crown bar = table_pct, vertical table-to-culet line = depth_pct. 3) Keep full shape string (e.g., Square Emerald Cut), full girdle string (e.g., Thick - Very Thick (polished)), and map 'none' culet to 'None'. 4) Leave unprinted fields as \"\". Never guess or value. Return ONLY JSON: {\"isLabCertificate\":true,\"refusalReason\":\"\",\"extracted\":{\"lab\":\"\",\"reportNumber\":\"\",\"reportDate\":\"\",\"stoneType\":\"\",\"caratWeight\":\"\",\"color\":\"\",\"clarity\":\"\",\"cutShape\":\"\",\"measurements\":\"\",\"table_pct\":\"\",\"depth_pct\":\"\",\"polish\":\"\",\"symmetry\":\"\",\"fluorescence\":\"\",\"girdle\":\"\",\"culet\":\"\",\"origin\":\"\",\"treatment\":\"\",\"comments\":\"\"}}",
+  "extraction_prompt": "Extract ONLY printed gemological certificate text into raw JSON (no markdown, no prose). If the file is a jewelry/stone photo rather than an official lab certificate (GIA, GRS, SSEF, AGL, Gübelin, Lotus, CDC / C. Dunaigre Consulting, IGI, HRD, or another recognized gem lab), return {\"isLabCertificate\":false,\"refusalReason\":\"Not an official lab certificate; jewelry photos are never graded visually.\",\"extracted\":{}}. Rules when isLabCertificate=true: 1) For unrecognized gem labs, return the printed issuer name verbatim in 'lab'. For CDC reports, confirm 'C. Dunaigre Consulting' and preserve suffixes like '/1&2' in reportNumber. 2) Read clarity verbatim (FL, IF, VVS1, VVS2, VS1, VS2, SI1, SI2, I1, I2, I3) — NEVER shorten VVS1/VVS2 to VS1/VS2. 3) On GIA proportion diagrams: top horizontal crown bar = table_pct, vertical table-to-culet line = depth_pct. 4) Keep full shape string (e.g., Square Emerald Cut), full girdle string (e.g., Thick - Very Thick (polished)), and map 'none' culet to 'None'. 5) Leave unprinted fields as \"\". Never guess or value. Return ONLY JSON: {\"isLabCertificate\":true,\"refusalReason\":\"\",\"extracted\":{\"lab\":\"\",\"reportNumber\":\"\",\"reportDate\":\"\",\"stoneType\":\"\",\"caratWeight\":\"\",\"color\":\"\",\"clarity\":\"\",\"cutShape\":\"\",\"measurements\":\"\",\"table_pct\":\"\",\"depth_pct\":\"\",\"polish\":\"\",\"symmetry\":\"\",\"fluorescence\":\"\",\"girdle\":\"\",\"culet\":\"\",\"origin\":\"\",\"treatment\":\"\",\"comments\":\"\"}}",
   "clarity_verbatim_scale": [
     "FL",
     "IF",

@@ -3,7 +3,7 @@
   "mode": "public-concierge",
   "project": "roshanravan/jewelry",
   "shared_brain": {
-    "schema_version": "1.0.0",
+    "schema_version": "1.1.0",
     "base_url": "https://roshanravan.omg.lol/jewelry/shared-gem-brain",
     "edge_cache_ttl_seconds": 600,
     "bundled_local_fallback": true

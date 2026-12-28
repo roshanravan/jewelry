@@ -218,7 +218,7 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
       <div class="field span-2">
         <div class="ocr-panel">
           <div class="ocr-panel-copy">
-            <strong>✦ Opt-In Lab Report Auto-Fill (GIA, GRS, SSEF, AGL, Gübelin, Lotus, IGI, HRD)</strong>
+            <strong>✦ Opt-In Lab Report Auto-Fill (GIA, GRS, SSEF, AGL, Gübelin, Lotus, CDC, IGI, HRD)</strong>
             <small>
               Upload a lab certificate PDF or image (max 6 MB) for hybrid PDF-text + vision extraction. Your original PDF stays untouched for your Resend dossier.
               <em>Certificates only — jewelry photos are never graded or authenticated visually.</em>

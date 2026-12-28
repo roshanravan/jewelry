@@ -8,7 +8,7 @@ This repository hosts the **public-safe, read-only Shared Knowledge Layer** for 
 
 ## 1. Published Read-Only URLs & Schema Version
 
-- **Current `schema_version`:** `1.0.0`
+- **Current `schema_version`:** `1.1.0`
 - **Primary Published Base URL (GitHub Pages · CORS `Access-Control-Allow-Origin: *`):**
   `https://roshanravan.omg.lol/jewelry/shared-gem-brain/`
 - **Secondary Mirror (GitHub Raw):**
@@ -17,7 +17,7 @@ This repository hosts the **public-safe, read-only Shared Knowledge Layer** for 
 | Artifact | Published GitHub Pages URL | Purpose |
 |---|---|---|
 | **Manifest** | `https://roshanravan.omg.lol/jewelry/shared-gem-brain/manifest.json` | `schema_version`, `updated_at`, `cache_ttl_seconds` (`600`), and file index |
-| **Lab Scanner Rules** | `https://roshanravan.omg.lol/jewelry/shared-gem-brain/lab-scanner-rules.json` | Lab issuer registry (`GIA`, `GRS`, `SSEF`, `AGL`, `Gübelin`, `Lotus`, `IGI`, `HRD`), hybrid `pdfjs-dist` + capped-JPEG defaults (`≤1560px`, quality `0.88`), lean strict-JSON prompt, Workers AI model defaults (`@cf/google/gemma-4-26b-a4b-it` → `@cf/meta/llama-3.2-11b-vision-instruct`), and parser/normalizer spec |
+| **Lab Scanner Rules** | `https://roshanravan.omg.lol/jewelry/shared-gem-brain/lab-scanner-rules.json` | Lab issuer registry (`GIA`, `GRS`, `SSEF`, `AGL`, `Gübelin`, `Lotus`, `CDC` / C. Dunaigre Consulting GmbH, `IGI`, `HRD` + graceful `Other / Unlisted Lab` verbatim fallback), hybrid `pdfjs-dist` + capped-JPEG defaults (`≤1560px`, quality `0.88`), lean strict-JSON prompt, Workers AI model defaults (`@cf/google/gemma-4-26b-a4b-it` → `@cf/meta/llama-3.2-11b-vision-instruct`), and parser/normalizer spec |
 | **Gem Taxonomy** | `https://roshanravan.omg.lol/jewelry/shared-gem-brain/gem-taxonomy.json` | Public trade scales: shapes & cuts (incl. `Square Emerald Cut`), diamond color/fancy/clarity (`FL`–`I3`), finish, fluorescence, girdle, culet, pearls, metals/stamps, origins, eras, signed houses |
 | **FTC Disclosures** | `https://roshanravan.omg.lol/jewelry/shared-gem-brain/ftc-disclosures.json` | FTC 16 CFR Part 23 misnomers (`Brazilian emerald`, `smoky topaz`, `Herkimer diamond`, `Majorca cultured`, etc.), contradiction keywords, AGTA/CIBJO enhancement codes, and trade color callout cautions |
 

@@ -135,15 +135,41 @@
       "originRule": "Geographic origin assessed independently alongside color callouts."
     },
     {
+      "code": "CDC",
+      "retail_label": "CDC — C. Dunaigre Consulting GmbH (Switzerland / Bangkok)",
+      "trade_label": "CDC (C. Dunaigre)",
+      "name": "C. Dunaigre Consulting GmbH",
+      "hq": "Switzerland (with Bangkok laboratory)",
+      "website": "https://cdgemtestinglab.com/",
+      "verificationUrl": "https://cdgemtestinglab.com/report-verification/",
+      "specialties": [
+        "Colored Gemstones",
+        "Colored-Stone Jewelry",
+        "Addendum Letters"
+      ],
+      "reportTypes": [
+        "colored_gemstone",
+        "jewelry",
+        "addendum"
+      ],
+      "reportNumberHint": "Format CDC + digits (e.g., CDC 2502182 or CDC 2502182/1&2)",
+      "reportPattern": "^CDC\\s*\\d+[A-Z0-9/&\\-]*$",
+      "preVerifyNote": "C. Dunaigre Consulting GmbH (Switzerland / Bangkok) specializes in colored gemstones, colored-stone jewelry, and addendum letters (not loose diamonds or pearls). Verify reports at cdgemtestinglab.com/report-verification/.",
+      "disambiguationNote": "Confirm full issuer name 'C. Dunaigre Consulting' on document since other entities also use initials CDC.",
+      "tradeColorStance": "Independent Swiss colored-stone origin, treatment & color descriptions",
+      "unheatedRule": "Explicitly distinguishes unheated vs. enhanced colored stones with treatment extent notes.",
+      "originRule": "Geographic origin assessed independently on colored-gemstone and jewelry reports."
+    },
+    {
       "code": "OTHER",
-      "retail_label": "Other Laboratory (AGS, EGL, Lotus, C. Dunaigre, etc.)",
-      "trade_label": "Other Lab (AGS / Lotus / CDC / EGL)",
+      "retail_label": "Other / Unlisted Lab (Specify in Notes)",
+      "trade_label": "Other / Unlisted Lab",
       "specialties": [
         "Varies by lab"
       ],
       "reportNumberHint": "Enter lab name & report number in notes",
       "reportPattern": "",
-      "preVerifyNote": "Older or non-tier-1 reports may benefit from re-certification strategy before resale or auction placement.",
+      "preVerifyNote": "Older or unlisted laboratory reports are preserved verbatim in your Dossier notes; Rayan Gems advises when re-certification adds meaningful market value.",
       "tradeColorStance": "Evaluated on a case-by-case basis",
       "unheatedRule": "",
       "originRule": ""

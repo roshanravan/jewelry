@@ -19,7 +19,7 @@
  *      NEVER renders on 0-field results.
  */
 
-const VALID_LAB_CODES = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'LOTUS', 'HRD', 'IGI', 'OTHER']);
+const VALID_LAB_CODES = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'LOTUS', 'CDC', 'HRD', 'IGI', 'OTHER']);
 
 const MONTH_NUM = {
   january: '01', february: '02', march: '03', april: '04',
@@ -60,19 +60,35 @@ function normalizeDateIso(raw) {
   return s;
 }
 
-function normalizeLabSelectValue(rawLab) {
+/**
+ * Resolves a lab issuer string to an exact dropdown <option> code.
+ * If the issuer is non-empty and not in the known registry, selects 'OTHER'
+ * ("Other / Unlisted Lab") and returns `unlistedName` verbatim so it is
+ * preserved in Item Notes / Digital Case Dossier rather than silently discarded.
+ */
+export function normalizeLabSelectValue(rawLab) {
   const s = sanitizeFieldValue(rawLab);
-  if (!s) return '';
+  if (!s) return { code: '', unlistedName: '' };
   const u = s.toUpperCase().replace(/Ü/g, 'U');
-  if (u.includes('GIA') || u.includes('GEMOLOGICAL INSTITUTE')) return 'GIA';
-  if (u.includes('GRS') || u.includes('GEMRESEARCH')) return 'GRS';
-  if (u.includes('SSEF')) return 'SSEF';
-  if (u.includes('AGL')) return 'AGL';
-  if (u.includes('GUBELIN')) return 'GUBELIN';
-  if (u.includes('LOTUS')) return 'LOTUS';
-  if (u.includes('HRD')) return 'HRD';
-  if (u.includes('IGI')) return 'IGI';
-  return VALID_LAB_CODES.has(u) ? u : 'OTHER';
+  if (u === 'GIA' || u.includes('GEMOLOGICAL INSTITUTE')) return { code: 'GIA', unlistedName: '' };
+  if (u === 'GRS' || u.includes('GEMRESEARCH')) return { code: 'GRS', unlistedName: '' };
+  if (u === 'SSEF' || u.includes('SWISS GEMMOLOGICAL')) return { code: 'SSEF', unlistedName: '' };
+  if (u === 'AGL' || u.includes('AMERICAN GEMOLOGICAL')) return { code: 'AGL', unlistedName: '' };
+  if (u === 'GUBELIN' || u.includes('GUBELIN')) return { code: 'GUBELIN', unlistedName: '' };
+  if (u === 'LOTUS' || u.includes('LOTUS GEMOLOGY')) return { code: 'LOTUS', unlistedName: '' };
+  if (
+    u === 'CDC' ||
+    u.includes('DUNAIGRE') ||
+    u.includes('CDC GEM LAB') ||
+    u.includes('CDGEMTESTINGLAB')
+  ) {
+    return { code: 'CDC', unlistedName: '' };
+  }
+  if (u === 'HRD' || u.includes('HRD ANTWERP')) return { code: 'HRD', unlistedName: '' };
+  if (u === 'IGI' || u.includes('INTERNATIONAL GEMOLOGICAL')) return { code: 'IGI', unlistedName: '' };
+  if (u === 'OTHER' || u.startsWith('OTHER / UNLISTED')) return { code: 'OTHER', unlistedName: '' };
+  if (VALID_LAB_CODES.has(u)) return { code: u, unlistedName: '' };
+  return { code: 'OTHER', unlistedName: s };
 }
 
 function matchCategoryOption(stoneType, color, isTrade) {
@@ -196,7 +212,9 @@ export function applyLabOcrToItem(item, rawExtracted, { mode = 'appraisal', data
   const isRetailSell = mode === 'retail-sell' || mode === 'estate';
 
   // Read canonical snake_case OR camelCase aliases cleanly with null sanitization
-  const lab = normalizeLabSelectValue(pick(src, ['lab', 'lab_issuer', 'laboratory']));
+  const labResolved = normalizeLabSelectValue(pick(src, ['lab', 'lab_issuer', 'laboratory']));
+  const lab = labResolved.code;
+  const unlistedLabName = labResolved.unlistedName;
   const reportNumber = pick(src, ['reportNumber', 'cert_number', 'report_number', 'certificate_number']);
   const reportDate = normalizeDateIso(pick(src, ['reportDate', 'report_date', 'date']));
   const stoneType = pick(src, ['stoneType', 'stone_type', 'species', 'variety', 'identification']);
@@ -362,6 +380,7 @@ export function applyLabOcrToItem(item, rawExtracted, { mode = 'appraisal', data
   // while avoiding duplicate Measurements / Table / Depth / Report Date / Inscription(s)
   // lines that already render in their dedicated certificate-stated fields & Dossier rows.
   const noteParts = [];
+  if (unlistedLabName) noteParts.push(`Lab (Unlisted): ${unlistedLabName}`);
   if (shapeGeneralized && cutShape) noteParts.push(`Shape: ${cutShape}`);
   if (girdle) noteParts.push(`Girdle: ${girdle}`);
   if (culet) noteParts.push(`Culet: ${culet}`);

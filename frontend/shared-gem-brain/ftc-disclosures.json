@@ -1,7 +1,7 @@
 {
   "schema": "rayan.shared.ftc_disclosures.v1",
-  "schema_version": "1.0.0",
-  "updated_at": "2026-12-28T14:45:00Z",
+  "schema_version": "1.1.0",
+  "updated_at": "2026-12-28T15:25:00Z",
   "public_safe": true,
   "contains_pricing": false,
   "ftc_disclaimer": "Educational gemological & FTC 16 CFR Part 23 reference only — not legal advice, authentication, or a formal appraisal. Physical inspection and verification are performed exclusively by Rayan Gems Inc.",

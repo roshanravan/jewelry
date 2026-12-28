@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   parseModelJsonResponse,
   normalizeLabExtraction,
+  normalizeLabCode,
   extractDeterministicFromText,
   runWorkersAiWithFallback,
   loadSharedScannerRules,
@@ -11,7 +12,7 @@ import {
   getBundledScannerRules,
 } from '../backend/lib/lab-scanner.js';
 import { sortPdfTextItems } from '../frontend/js/pdf-hybrid.js';
-import { applyLabOcrToItem, sanitizeFieldValue } from '../frontend/js/ocr-mapper.js';
+import { applyLabOcrToItem, normalizeLabSelectValue, sanitizeFieldValue } from '../frontend/js/ocr-mapper.js';
 import { createInitialState } from '../frontend/js/state.js';
 import { renderActiveStep } from '../frontend/js/flows.js';
 import { renderDossierCard, formatDossierText } from '../frontend/js/dossier.js';
@@ -235,12 +236,17 @@ test('Shared rules loader uses remote URL with cache and falls back cleanly when
     }
   );
   assert.equal(offlineRes.source, 'bundled-fallback');
-  assert.equal(offlineRes.rules.schema_version, '1.0.0');
+  assert.equal(offlineRes.rules.schema_version, '1.1.0');
   assert.ok(offlineRes.rules.lab_issuers.some((l) => l.code === 'LOTUS'));
+  const cdcEntry = offlineRes.rules.lab_issuers.find((l) => l.code === 'CDC');
+  assert.ok(cdcEntry, 'CDC issuer must exist in shared-gem-brain v1.1.0');
+  assert.equal(cdcEntry.name, 'C. Dunaigre Consulting GmbH');
+  assert.equal(cdcEntry.verification_url, 'https://cdgemtestinglab.com/report-verification/');
+  assert.deepEqual(cdcEntry.report_types, ['colored_gemstone', 'jewelry', 'addendum']);
 
   resetRulesCacheForTests();
   let fetchHits = 0;
-  const fakeRemote = { ...getBundledScannerRules(), schema_version: '1.0.0-remote' };
+  const fakeRemote = { ...getBundledScannerRules(), schema_version: '1.1.0-remote' };
   const onlineRes = await loadSharedScannerRules(
     { SHARED_BRAIN_BASE_URL: 'https://roshanravan.omg.lol/jewelry/shared-gem-brain' },
     {
@@ -251,7 +257,7 @@ test('Shared rules loader uses remote URL with cache and falls back cleanly when
     }
   );
   assert.equal(onlineRes.source, 'remote');
-  assert.equal(onlineRes.rules.schema_version, '1.0.0-remote');
+  assert.equal(onlineRes.rules.schema_version, '1.1.0-remote');
   assert.equal(fetchHits, 1);
 });
 
@@ -420,4 +426,187 @@ test('All other Lab OCR modes (trade-buy, retail-sell, estate, appraisal) share 
   const warnHtml = renderActiveStep(stEmpty, FRONTEND_DATA, { ocrEnabled: true });
   assert.ok(!warnHtml.includes('ocr-provenance-badge'), 'CERTIFICATE_STATED banner MUST NOT show when appliedFieldCount === 0');
   assert.ok(warnHtml.includes('ocr-warning-box'), 'Diagnostic warning MUST show when appliedFieldCount === 0');
+});
+
+test('CDC (C. Dunaigre Consulting GmbH) colored-stone emerald specimen + /1&2 suffix parses and populates UI & Dossier', () => {
+  const cdcEmeraldText = [
+    'C. Dunaigre Consulting GmbH',
+    'Gemstone Report',
+    'Report No.: CDC 2502182',
+    'Date: 14 February 2025',
+    'Object: Platinum ring set with one emerald',
+    'Variety: Natural Emerald',
+    'Weight: 7.91 ct',
+    'Shape: Octagonal step cut',
+    'Measurements: 12.84 x 11.12 x 7.65 mm',
+    'Color: Vivid Green',
+    'Origin: Colombia',
+    'Comment: Indications of minor clarity enhancement',
+    'Addendum: Classic Muzo-type vivid green color saturation',
+  ].join('\n');
+
+  const det = extractDeterministicFromText(cdcEmeraldText);
+  assert.equal(det.lab, 'CDC');
+  assert.equal(det.reportNumber, 'CDC 2502182');
+  assert.equal(det.reportDate, '2025-02-14');
+  assert.equal(det.stoneType, 'Natural Emerald');
+  assert.equal(det.caratWeight, '7.91 ct');
+  assert.equal(det.color, 'Vivid Green');
+  assert.equal(det.origin, 'Colombia');
+  assert.equal(det.treatment, 'Indications of minor clarity enhancement');
+  assert.ok(det.comments.includes('Jewelry: Platinum ring set with one emerald'));
+  assert.ok(det.comments.includes('Addendum: Classic Muzo-type vivid green color saturation'));
+
+  // Also test suffixed CDC pair/multi-stone report number (/1&2)
+  const cdcPairText = [
+    'C. Dunaigre Consulting GmbH — Jewelry Report',
+    'Report Number: CDC 2502182/1&2',
+    'Variety: Natural Emerald',
+    'Weight: 7.91 ct',
+    'Origin: Colombia',
+  ].join('\n');
+  const detPair = extractDeterministicFromText(cdcPairText);
+  assert.equal(detPair.lab, 'CDC');
+  assert.equal(detPair.reportNumber, 'CDC 2502182/1&2');
+
+  // Full normalizeLabExtraction + ?mode=trade-sell form & Dossier rendering
+  const aiRes = parseModelJsonResponse({
+    response: JSON.stringify({
+      isLabCertificate: true,
+      refusalReason: '',
+      extracted: {
+        lab_issuer: 'C. Dunaigre Consulting',
+        cert_number: 'CDC 2502182',
+        report_date: '2025-02-14',
+        species: 'Natural Emerald',
+        carat_weight: '7.91 ct',
+        color_grade: 'Vivid Green',
+        origin: 'Colombia',
+        treatment_status: 'Indications of minor clarity enhancement',
+        comments: 'Jewelry: Platinum ring set with one emerald | Addendum: Classic Muzo-type vivid green color saturation',
+      },
+    }),
+  });
+  const normalized = normalizeLabExtraction(aiRes, cdcEmeraldText);
+  assert.equal(normalized.status, 'ok');
+  assert.equal(normalized.extracted.lab, 'CDC');
+  assert.equal(normalized.canonical.lab_issuer, 'CDC');
+  assert.equal(normalized.extracted.reportNumber, 'CDC 2502182');
+  assert.equal(normalized.extracted.caratWeight, '7.91 ct');
+  assert.equal(normalized.extracted.color, 'Vivid Green');
+  assert.equal(normalized.extracted.origin, 'Colombia');
+
+  const st = createInitialState('trade-sell');
+  st.stepIndex = 1;
+  const item = st.items[0];
+  const { appliedFieldCount } = applyLabOcrToItem(item, { ...normalized.canonical, ...normalized.extracted }, {
+    mode: st.mode,
+    data: FRONTEND_DATA,
+  });
+  assert.ok(appliedFieldCount >= 9, `Expected >=9 fields for CDC emerald, got ${appliedFieldCount}`);
+  assert.equal(item.laboratory, 'CDC');
+  assert.equal(item.reportNumber, 'CDC 2502182');
+  assert.equal(item.category, 'Colored Gemstone');
+  assert.equal(item.speciesOrVariety, 'Emerald (Beryl)');
+  assert.equal(item.color, 'Vivid Green');
+  assert.equal(item.originPreferenceOrClaim, 'Colombia');
+  assert.equal(item.treatmentStatus, 'minor_oil');
+  assert.ok(!String(item.notes || '').includes('Lab (Unlisted):'), 'Known CDC lab must not be marked unlisted');
+
+  item.ocrExtracted = true;
+  item.ocrPopulatedCount = appliedFieldCount;
+  const html = renderActiveStep(st, FRONTEND_DATA, { ocrEnabled: true });
+  assert.ok(html.includes('<option value="CDC" selected>CDC (C. Dunaigre)</option>'), 'CDC dropdown option selected');
+  assert.ok(html.includes('value="CDC 2502182"'), 'CDC report number populated');
+
+  globalThis.window = { location: { href: 'https://roshanravan.omg.lol/jewelry/?mode=trade-sell' } };
+  globalThis.document = { getElementById: () => null };
+  const dossierContainer = { innerHTML: '' };
+  renderDossierCard(dossierContainer, st, FRONTEND_DATA);
+  assert.ok(dossierContainer.innerHTML.includes('CDC #CDC 2502182 (2025-02-14)'));
+});
+
+test('CDC disambiguation rejects bare non-gemological CDC text while accepting C. Dunaigre Consulting', () => {
+  const nonGemText = [
+    'Centers for Disease Control and Prevention (CDC)',
+    'Public Health Advisory Bulletin #402',
+    'Date: 14 February 2025',
+    'Department of Health and Human Services — Epidemiology Update',
+  ].join('\n');
+
+  const detNonGem = extractDeterministicFromText(nonGemText);
+  assert.equal(detNonGem.lab, undefined, 'Non-gemological CDC text must NOT resolve to CDC Gem Lab');
+  assert.equal(normalizeLabCode('CDC', getBundledScannerRules(), { contextText: nonGemText }), '');
+  assert.equal(normalizeLabCode('CDC', getBundledScannerRules(), { contextText: '' }), '', 'Bare CDC without gemological/Dunaigre context must not blindly resolve');
+
+  // Positive corroboration checks
+  assert.equal(normalizeLabCode('C. Dunaigre Consulting', getBundledScannerRules()), 'CDC');
+  assert.equal(normalizeLabCode('Christian Dunaigre', getBundledScannerRules()), 'CDC');
+  assert.equal(normalizeLabCode('CDC Gem Lab', getBundledScannerRules()), 'CDC');
+  assert.equal(
+    normalizeLabCode('CDC', getBundledScannerRules(), { contextText: 'CDC 2502182 Natural Emerald 7.91 ct Colombia' }),
+    'CDC'
+  );
+});
+
+test('Unrecognized / unlisted lab selects Other / Unlisted Lab and preserves verbatim issuer name in Notes & Dossier', () => {
+  const aiUnknown = parseModelJsonResponse({
+    response: JSON.stringify({
+      isLabCertificate: true,
+      refusalReason: '',
+      extracted: {
+        lab_issuer: 'Bellerophon Gemlab',
+        cert_number: 'BG-2025-4418',
+        report_date: '2025-06-18',
+        species: 'Natural Ruby',
+        carat_weight: '2.35 ct',
+        color_grade: 'Pigeon Blood Red',
+        origin: 'Burma (Myanmar)',
+        treatment_status: 'No indications of heating',
+      },
+    }),
+  });
+
+  // Backend scanner must preserve verbatim unrecognized lab name instead of collapsing/dropping it
+  const normalized = normalizeLabExtraction(aiUnknown, '');
+  assert.equal(normalized.status, 'ok');
+  assert.equal(normalized.extracted.lab, 'Bellerophon Gemlab');
+  assert.equal(normalized.canonical.lab_issuer, 'Bellerophon Gemlab');
+
+  const resolved = normalizeLabSelectValue('Bellerophon Gemlab');
+  assert.deepEqual(resolved, { code: 'OTHER', unlistedName: 'Bellerophon Gemlab' });
+
+  // Frontend mapper selects OTHER ("Other / Unlisted Lab") and records verbatim name in Notes & Dossier
+  const st = createInitialState('trade-sell');
+  st.stepIndex = 1;
+  const item = st.items[0];
+  const { appliedFieldCount } = applyLabOcrToItem(item, { ...normalized.canonical, ...normalized.extracted }, {
+    mode: st.mode,
+    data: FRONTEND_DATA,
+  });
+
+  assert.ok(appliedFieldCount >= 8, `Expected >=8 fields for unlisted lab ruby, got ${appliedFieldCount}`);
+  assert.equal(item.laboratory, 'OTHER', 'Unlisted lab must select OTHER, never blank or NONE');
+  assert.equal(item.reportNumber, 'BG-2025-4418');
+  assert.ok(item.notes.includes('Lab (Unlisted): Bellerophon Gemlab'), 'Verbatim unlisted lab name recorded in Notes');
+
+  item.ocrExtracted = true;
+  item.ocrPopulatedCount = appliedFieldCount;
+  const html = renderActiveStep(st, FRONTEND_DATA, { ocrEnabled: true });
+  assert.ok(
+    html.includes('<option value="OTHER" selected>Other / Unlisted Lab</option>'),
+    'Dropdown selects Other / Unlisted Lab option'
+  );
+  assert.ok(html.includes('Lab (Unlisted): Bellerophon Gemlab'), 'Rendered Notes field shows verbatim lab name');
+
+  globalThis.window = { location: { href: 'https://roshanravan.omg.lol/jewelry/?mode=trade-sell' } };
+  globalThis.document = { getElementById: () => null };
+  const dossierContainer = { innerHTML: '' };
+  renderDossierCard(dossierContainer, st, FRONTEND_DATA);
+  assert.ok(dossierContainer.innerHTML.includes('Other / Unlisted Lab #BG-2025-4418 (2025-06-18)'));
+  assert.ok(dossierContainer.innerHTML.includes('Lab (Unlisted): Bellerophon Gemlab'));
+
+  const dossierText = formatDossierText(st, FRONTEND_DATA);
+  assert.ok(dossierText.includes('Lab Report: Other / Unlisted Lab #BG-2025-4418'));
+  assert.ok(dossierText.includes('Lab (Unlisted): Bellerophon Gemlab'));
 });

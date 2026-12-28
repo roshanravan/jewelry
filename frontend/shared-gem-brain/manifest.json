@@ -1,7 +1,7 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "bundle_id": "rayan-gems-shared-gem-brain",
-  "updated_at": "2026-12-28T14:45:00Z",
+  "updated_at": "2026-12-28T15:25:00Z",
   "public_safe": true,
   "contains_secrets_or_pii": false,
   "contains_pricing": false,

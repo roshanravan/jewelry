@@ -169,6 +169,15 @@ export function stripMicroprintNoise(rawText) {
   return kept.join('\n');
 }
 
+const NON_GEM_CDC_RX =
+  /centers?\s+for\s+disease\s+control|disease\s+control\s+and\s+prevention|public\s+health|epidemiolog|vaccin|morbidity|mortality|health\s+department/i;
+
+const EXPLICIT_DUNAIGRE_RX =
+  /c\.?\s*dunaigre|christian\s+dunaigre|\bdunaigre\b|cdc\s+gem\s*lab|cdgemtestinglab/i;
+
+const GEM_CONTEXT_FOR_CDC_RX =
+  /\bcdc\s*\d{4,}[A-Z0-9/&\-]*|gemstone\s+report|colored\s+(?:stone|gemstone)|natural\s+(?:emerald|ruby|sapphire|spinel|alexandrite|tourmaline|garnet|tanzanite|jadeite|opal|beryl|corundum|chrysoberyl)|clarity\s+enhancement|indications\s+of|geographic\s+origin|\borigin\s*[:.]|carat\s*(?:weight)?|\b\d+(?:\.\d{1,3})?\s*ct\b|addendum|jewelry\s+report|bangkok\s+laboratory|switzerland/i;
+
 export function normalizeReportDate(rawDate) {
   const s = sanitizeOcrValue(rawDate);
   if (!s) return '';
@@ -181,9 +190,18 @@ export function normalizeReportDate(rawDate) {
     const mm = MONTHS[named[1].toLowerCase()];
     if (mm) return `${named[3]}-${mm}-${named[2].padStart(2, '0')}`;
   }
+  const euroNamed = s.match(/^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/);
+  if (euroNamed) {
+    const mm = MONTHS[euroNamed[2].toLowerCase()];
+    if (mm) return `${euroNamed[3]}-${mm}-${euroNamed[1].padStart(2, '0')}`;
+  }
   const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (us) {
     return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+  }
+  const dotEuro = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (dotEuro) {
+    return `${dotEuro[3]}-${dotEuro[2].padStart(2, '0')}-${dotEuro[1].padStart(2, '0')}`;
   }
   return s.slice(0, 40);
 }
@@ -349,19 +367,46 @@ export function parseModelJsonResponse(raw) {
   }
 }
 
-export function normalizeLabCode(rawLab, rules = BUNDLED_SCANNER_RULES) {
+export function normalizeLabCode(rawLab, rules = BUNDLED_SCANNER_RULES, { contextText = '' } = {}) {
   const s = sanitizeOcrValue(rawLab);
   if (!s) return '';
   const lower = s.toLowerCase().replace(/ü/g, 'u');
+  const combined = `${s}\n${String(contextText || '')}`;
+
+  // Explicit C. Dunaigre Consulting / CDC Gem Lab identification
+  if (EXPLICIT_DUNAIGRE_RX.test(s)) {
+    return 'CDC';
+  }
+
+  // Disambiguate bare "CDC" initials: require Dunaigre or gemological report corroboration
+  // and reject non-gemological entities (e.g., Centers for Disease Control).
+  if (/^cdc(?:\s+(?:consulting|gmbh|lab|laboratory))?$/i.test(s)) {
+    if (NON_GEM_CDC_RX.test(combined) && !EXPLICIT_DUNAIGRE_RX.test(combined)) {
+      return '';
+    }
+    if (EXPLICIT_DUNAIGRE_RX.test(combined) || GEM_CONTEXT_FOR_CDC_RX.test(combined)) {
+      return 'CDC';
+    }
+    return '';
+  }
+
+  if (lower === 'other' || lower === 'other / unlisted lab') {
+    return 'OTHER';
+  }
+
   const issuers = Array.isArray(rules?.lab_issuers) ? rules.lab_issuers : BUNDLED_SCANNER_RULES.lab_issuers;
   for (const issuer of issuers) {
-    const codeLower = String(issuer.code || '').toLowerCase();
+    const code = String(issuer.code || '');
+    if (code === 'CDC') continue; // Handled above with disambiguation
+    const codeLower = code.toLowerCase();
     const aliases = (issuer.aliases || []).map((a) => String(a).toLowerCase().replace(/ü/g, 'u'));
     if (lower === codeLower || aliases.some((a) => lower === a || lower.includes(a))) {
-      return issuer.code;
+      return code;
     }
   }
-  return 'OTHER';
+
+  // Preserve unrecognized gemological lab names verbatim instead of silently discarding them
+  return s.slice(0, 80);
 }
 
 export function normalizeClarityVerbatim(rawClarity) {
@@ -421,72 +466,100 @@ export function extractDeterministicFromText(embeddedText, rules = BUNDLED_SCANN
   const text = stripMicroprintNoise(embeddedText);
   if (text.trim().length < 25) return {};
 
-  // Separator pattern supporting colons, spaces, and GIA multi-dot leader lines (e.g. "........")
-  const SEP = String.raw`[\s.:·…_-]*[\s.:·…]\s*`;
+  // Horizontal separator pattern supporting colons, spaces, and GIA multi-dot leader lines
+  // (never crosses newlines so a phrase at the end of a line cannot bleed into the next row).
+  const SEP = String.raw`[ \t.:·…_-]*[ \t.:·…][ \t]*`;
   const out = {};
 
-  // Lab detection
+  // Lab detection (with explicit disambiguation for CDC — C. Dunaigre Consulting GmbH)
   if (/\bGIA\b|Gemological Institute of America/i.test(text)) out.lab = 'GIA';
   else if (/\bGRS\b|GemResearch Swisslab/i.test(text)) out.lab = 'GRS';
   else if (/\bSSEF\b|Swiss Gemmological Institute/i.test(text)) out.lab = 'SSEF';
   else if (/\bAGL\b|American Gemological Laboratories/i.test(text)) out.lab = 'AGL';
   else if (/G[uü]belin/i.test(text)) out.lab = 'GUBELIN';
   else if (/Lotus\s+Gemology|\bLotus\b/i.test(text)) out.lab = 'LOTUS';
-  else if (/\bIGI\b|International Gemological Institute/i.test(text)) out.lab = 'IGI';
+  else if (
+    EXPLICIT_DUNAIGRE_RX.test(text) ||
+    (/\bCDC\s*\d{4,}[A-Z0-9/&\-]*/i.test(text) && !NON_GEM_CDC_RX.test(text))
+  ) {
+    out.lab = 'CDC';
+  } else if (/\bIGI\b|International Gemological Institute/i.test(text)) out.lab = 'IGI';
   else if (/\bHRD\b|HRD Antwerp/i.test(text)) out.lab = 'HRD';
 
-  // Report number (supports multi-dot GIA leader lines!)
-  const repMatch = text.match(
-    new RegExp(`(?:GIA\\s+)?Report\\s*(?:Number|No\\.?|#)${SEP}([A-Z0-9-]{5,20})`, 'i')
-  );
-  if (repMatch) out.reportNumber = repMatch[1].trim();
+  // Report number (supports multi-dot GIA leader lines AND CDC report numbers including /1&2 suffixes)
+  const cdcRepMatch =
+    text.match(
+      new RegExp(
+        `(?:Report\\s*(?:Number|No\\.?|#)|Certificate\\s*(?:Number|No\\.?|#)|Ref\\.?)\\s*${SEP}(CDC\\s*\\d{4,}[A-Z0-9/&\\-]*)`,
+        'i'
+      )
+    ) ||
+    (out.lab === 'CDC'
+      ? text.match(/(?:^|\n|\s)(CDC\s*\d{4,}[A-Z0-9/&\-]*)(?:\s|$)/i)
+      : null);
+  if (cdcRepMatch && !NON_GEM_CDC_RX.test(text)) {
+    out.reportNumber = cdcRepMatch[1].replace(/\s+/g, ' ').trim();
+  } else {
+    const repMatch = text.match(
+      new RegExp(`(?:GIA\\s+)?Report\\s*(?:Number|No\\.?|#)${SEP}([A-Z0-9/&\\-]{5,24})`, 'i')
+    );
+    if (repMatch) out.reportNumber = repMatch[1].trim();
+  }
 
-  // Report date (labeled OR GIA standalone "November 26, 2025" line)
+  // Report date (labeled OR GIA standalone "November 26, 2025" / Swiss "14 February 2025" line)
   const dateMatch =
     text.match(
       new RegExp(
-        `(?:Report\\s+Date|Date)${SEP}([A-Z][a-z]+\\s+\\d{1,2},?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\/\\d{1,2}\\/\\d{4})`,
+        `(?:Report\\s+Date|Date)${SEP}([A-Z][a-z]+\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+[A-Z][a-z]+,?\\s+\\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}[/.]\\d{1,2}[/.]\\d{4})`,
         'i'
       )
     ) ||
     text.match(
-      /(?:^|\n)\s*((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4})\s*(?:\n|$)/i
+      /(?:^|\n)\s*((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}|\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})\s*(?:\n|$)/i
     );
   if (dateMatch) out.reportDate = normalizeReportDate(dateMatch[1]);
 
-  // Stone type
+  // Stone type (supports diamond reports + colored-stone Variety / Identification / Species lines)
   if (/Natural\s+Diamond|GIA\s+Natural\s+Diamond/i.test(text)) out.stoneType = 'Natural Diamond';
   else if (/Laboratory[- ]Grown\s+Diamond/i.test(text)) out.stoneType = 'Laboratory-Grown Diamond';
   else {
-    const speciesMatch = text.match(new RegExp(`(?:Species|Identification|Variety)${SEP}([^\\n]{3,60})`, 'i'));
-    if (speciesMatch) out.stoneType = speciesMatch[1].replace(/^\.+\s*/, '').trim();
+    const varietyMatch = text.match(new RegExp(`(?:Variety|Identification)${SEP}([^\\n]{3,60})`, 'i'));
+    const speciesMatch = text.match(new RegExp(`(?:Species)${SEP}([^\\n]{3,60})`, 'i'));
+    if (varietyMatch) out.stoneType = varietyMatch[1].replace(/^\.+\s*/, '').trim();
+    else if (speciesMatch) out.stoneType = speciesMatch[1].replace(/^\.+\s*/, '').trim();
   }
 
-  // Shape and Cutting Style (keep full string, e.g. "Square Emerald Cut")
+  // Shape and Cutting Style (keep full string, e.g. "Square Emerald Cut" or "Octagonal step cut")
   const shapeMatch =
     text.match(new RegExp(`Shape\\s*(?:and|&)\\s*Cutting\\s*Style${SEP}([^\\n]{3,64})`, 'i')) ||
-    text.match(new RegExp(`(?:^|\\n)\\s*Shape${SEP}([^\\n]{3,64})`, 'i'));
+    text.match(new RegExp(`(?:^|\\n)\\s*(?:Shape|Cut|Shape\\s*/\\s*Cut)${SEP}([^\\n]{3,64})`, 'i'));
   if (shapeMatch) {
     out.cutShape = shapeMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
   }
 
   // Measurements
   const measMatch = text.match(
-    new RegExp(`Measurements${SEP}(\\d+(?:\\.\\d+)?\\s*[-x×]\\s*\\d+(?:\\.\\d+)?\\s*[x×]\\s*\\d+(?:\\.\\d+)?\\s*mm)`, 'i')
+    new RegExp(`(?:Measurements|Dimensions)${SEP}(\\d+(?:\\.\\d+)?\\s*[-x×]\\s*\\d+(?:\\.\\d+)?\\s*[x×]\\s*\\d+(?:\\.\\d+)?\\s*mm)`, 'i')
   );
   if (measMatch) out.measurements = normalizeMeasurements(measMatch[1]);
 
-  // Carat Weight
-  const ctMatch = text.match(
-    new RegExp(`Carat\\s*Weight${SEP}(\\d+(?:\\.\\d{1,3})?\\s*(?:carat|carats|ct)?)`, 'i')
-  );
+  // Carat Weight (supports both "Carat Weight" and colored-stone "Weight: 7.91 ct")
+  const ctMatch =
+    text.match(
+      new RegExp(`Carat\\s*Weight${SEP}(\\d+(?:\\.\\d{1,3})?\\s*(?:carat|carats|ct)?)`, 'i')
+    ) ||
+    text.match(
+      new RegExp(`(?:^|\\n)\\s*Weight${SEP}(\\d+(?:\\.\\d{1,3})?\\s*(?:carat|carats|ct))`, 'i')
+    );
   if (ctMatch) out.caratWeight = normalizeCaratWeight(ctMatch[1]);
 
-  // Color Grade
-  const colorMatch = text.match(
-    new RegExp(`Color\\s*Grade${SEP}([A-Z](?:\\s*[-–]\\s*[A-Z])?|Fancy[^\\n]{2,40})`, 'i')
-  );
-  if (colorMatch) out.color = colorMatch[1].trim();
+  // Color Grade / Colored-stone Color description (e.g. "E", "Vivid Green", "Royal Blue")
+  const colorMatch =
+    text.match(
+      new RegExp(`Color\\s*Grade${SEP}([A-Z](?:\\s*[-–]\\s*[A-Z])?|Fancy[^\\n]{2,40})`, 'i')
+    ) ||
+    text.match(new RegExp(`(?:^|\\n)\\s*Colou?r${SEP}([^\\n]{2,50})`, 'i'));
+  if (colorMatch) out.color = colorMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
 
   // Clarity Grade — verbatim! Match VVS1/VVS2 BEFORE VS1/VS2
   const clarMatch = text.match(
@@ -525,22 +598,44 @@ export function extractDeterministicFromText(embeddedText, rules = BUNDLED_SCANN
   const culetMatch = text.match(new RegExp(`\\bCulet${SEP}([^\\n]{3,40})`, 'i'));
   if (culetMatch) out.culet = normalizeCulet(culetMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim());
 
-  // Origin & Treatment
+  // Origin & Treatment (supports colored-stone enhancement phrasing & CDC comments)
   const origMatch = text.match(new RegExp(`\\b(?:Geographic\\s+)?Origin${SEP}([^\\n]{3,50})`, 'i'));
   if (origMatch) out.origin = origMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
 
-  const trMatch = text.match(new RegExp(`\\b(?:Treatment|Enhancement)${SEP}([^\\n]{3,90})`, 'i'));
+  const trMatch = text.match(
+    new RegExp(`(?:^|\\n)\\s*(?:Treatment|Clarity\\s+Enhancement|Enhancement)${SEP}([^\\n]{3,110})`, 'i')
+  );
   if (trMatch) out.treatment = trMatch[1].replace(/^\.+\s*/, '').replace(/\s{2,}.*$/, '').trim();
 
-  // Comments & Inscriptions
-  const commMatch = text.match(new RegExp(`\\bComments${SEP}([^\\n]{4,180})`, 'i'));
+  // Comments, Addendum, Jewelry Object notes & Inscriptions
+  const commMatch = text.match(new RegExp(`\\bComments?${SEP}([^\\n]{4,180})`, 'i'));
+  const addendumMatch = text.match(new RegExp(`\\bAddendum${SEP}([^\\n]{4,180})`, 'i'));
+  const objectMatch = text.match(new RegExp(`(?:^|\\n)\\s*(?:Object|Item|Mounting)${SEP}([^\\n]{3,120})`, 'i'));
   const inscMatch = text.match(/Inscription\(s\)\s*[:.]?\s*([^\n]{3,80})/i);
+
+  // If treatment was embedded inside Comment(s) (common on CDC / SSEF / Gübelin emerald/corundum reports)
+  if (!out.treatment && commMatch) {
+    const cStr = commMatch[1].trim();
+    if (/indications?\s+of|clarity\s+enhancement|no\s+indications|unheated|minor|moderate|oil|resin|heat/i.test(cStr)) {
+      out.treatment = cStr;
+    }
+  }
+
   const notesBits = [];
   if (inscMatch) notesBits.push(`Inscription(s): ${inscMatch[1].trim()}`);
-  if (commMatch) notesBits.push(commMatch[1].trim());
+  if (objectMatch && /ring|earring|pendant|necklace|bracelet|brooch|jewel|mounted|setting|pair/i.test(objectMatch[1])) {
+    notesBits.push(`Jewelry: ${objectMatch[1].replace(/^\.+\s*/, '').trim()}`);
+  }
+  if (commMatch) {
+    const cStr = commMatch[1].replace(/^\.+\s*/, '').trim();
+    if (!out.treatment || cStr.toLowerCase() !== out.treatment.toLowerCase()) {
+      notesBits.push(cStr);
+    }
+  }
+  if (addendumMatch) notesBits.push(`Addendum: ${addendumMatch[1].replace(/^\.+\s*/, '').trim()}`);
   if (notesBits.length) out.comments = notesBits.join(' | ');
 
-  if (out.lab) out.lab = normalizeLabCode(out.lab, rules);
+  if (out.lab) out.lab = normalizeLabCode(out.lab, rules, { contextText: text });
   return out;
 }
 
@@ -619,13 +714,24 @@ export function normalizeLabExtraction(parseResult, embeddedText = '', rules = B
     'fluorescence',
   ]);
 
+  // Build corroborating context string from embedded text + AI fields for CDC disambiguation
+  const aiContextBits = [
+    readAiFieldAlias(aiEx, 'reportNumber'),
+    readAiFieldAlias(aiEx, 'stoneType'),
+    readAiFieldAlias(aiEx, 'caratWeight'),
+    readAiFieldAlias(aiEx, 'origin'),
+    readAiFieldAlias(aiEx, 'treatment'),
+    readAiFieldAlias(aiEx, 'comments'),
+  ].filter(Boolean);
+  const labContextText = `${String(embeddedText || '')}\n${aiContextBits.join(' ')}`;
+
   for (const key of EXTRACTED_FIELD_KEYS) {
     const allowNone = key === 'fluorescence' || key === 'culet';
     const aiVal = readAiFieldAlias(aiEx, key);
     const detVal = sanitizeOcrValue(det[key], { allowNone });
     let val = textPriorityKeys.has(key) && detVal ? detVal : aiVal || detVal;
 
-    if (key === 'lab' && val) val = normalizeLabCode(val, rules);
+    if (key === 'lab' && val) val = normalizeLabCode(val, rules, { contextText: labContextText });
     else if (key === 'reportDate' && val) val = normalizeReportDate(val);
     else if (key === 'clarity' && val) val = normalizeClarityVerbatim(val);
     else if (key === 'culet' && val) val = normalizeCulet(val);
