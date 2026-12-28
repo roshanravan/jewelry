@@ -218,9 +218,9 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
       <div class="field span-2">
         <div class="ocr-panel">
           <div class="ocr-panel-copy">
-            <strong>✦ Opt-In Lab Report Auto-Fill (GIA, AGL, GRS, SSEF, Gübelin, HRD, IGI)</strong>
+            <strong>✦ Opt-In Lab Report Auto-Fill (GIA, GRS, SSEF, AGL, Gübelin, Lotus, IGI, HRD)</strong>
             <small>
-              Upload a clear PDF or image of a gemological certificate (max 6 MB) to transcribe printed specs automatically.
+              Upload a lab certificate PDF or image (max 6 MB) for hybrid PDF-text + vision extraction. Your original PDF stays untouched for your Resend dossier.
               <em>Certificates only — jewelry photos are never graded or authenticated visually.</em>
             </small>
           </div>
@@ -240,15 +240,30 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
     `
     : '';
 
-  const provenanceBlock = item.ocrExtracted
+  const provenanceBlock =
+    item.ocrExtracted && Number(item.ocrPopulatedCount || 0) > 0
+      ? `
+        <div class="field span-2">
+          <div class="ocr-provenance-badge" role="status">
+            <span class="ocr-provenance-tag">certificate_stated</span>
+            <span>
+              <strong>Preliminary AI-extracted fields (${Number(item.ocrPopulatedCount)} populated${item.ocrSourceFile ? ` from ${escapeHtml(item.ocrSourceFile)}` : ''})</strong> —
+              please review every field before submission. Physical inspection and lab verification by Rayan Gems Inc. are always required; zero binding online valuations.
+            </span>
+          </div>
+        </div>
+      `
+      : '';
+
+  const diagnosticWarningBlock = item.ocrDiagnosticWarning
     ? `
       <div class="field span-2">
-        <div class="ocr-provenance-badge" role="status">
-          <span class="ocr-provenance-tag">certificate_stated</span>
-          <span>
-            <strong>Extracted from uploaded report${item.ocrSourceFile ? ` (${escapeHtml(item.ocrSourceFile)})` : ''}</strong> —
-            client-verified, pending physical lab verification by Rayan Gems Inc. Please review every field below.
-          </span>
+        <div class="insight-box is-warn ocr-warning-box" role="alert">
+          <div class="insight-title">
+            <span>Lab Report Scan Warning — 0 Fields Auto-Filled</span>
+            <span style="font-family:var(--font-mono); font-size:0.66rem;">DIAGNOSTIC</span>
+          </div>
+          <p>${escapeHtml(item.ocrDiagnosticWarning)}</p>
         </div>
       </div>
     `
@@ -268,31 +283,79 @@ function renderLabFields(item, data, isTrade, ocrEnabled = false) {
     `
     : '';
 
-  const extraOcrMeta =
-    item.reportDate || item.ocrMeasurements || item.ocrComments
-      ? `
-        <div class="field">
-          <label>Report Date (Certificate-Stated)</label>
-          <input type="text" class="input" data-bind="item.reportDate" value="${escapeHtml(item.reportDate)}" placeholder="e.g., 2023-05-14" />
-        </div>
-        <div class="field">
-          <label>Measurements (Certificate-Stated)</label>
-          <input type="text" class="input" data-bind="item.ocrMeasurements" value="${escapeHtml(item.ocrMeasurements)}" placeholder="e.g., 8.12 x 6.04 x 4.21 mm" />
-        </div>
-        ${
-          item.ocrComments
-            ? `<div class="field span-2">
-                <label>Certificate Comments (Verbatim)</label>
-                <input type="text" class="input" data-bind="item.ocrComments" value="${escapeHtml(item.ocrComments)}" />
-              </div>`
-            : ''
-        }
-      `
-      : '';
+  const hasExtraOcrMeta = Boolean(
+    item.reportDate ||
+      item.ocrMeasurements ||
+      item.ocrTablePct ||
+      item.ocrDepthPct ||
+      item.ocrPolish ||
+      item.ocrSymmetry ||
+      item.ocrGirdle ||
+      item.ocrCulet ||
+      item.ocrComments
+  );
+
+  const extraOcrMeta = hasExtraOcrMeta
+    ? `
+      <div class="field">
+        <label>Report Date (Certificate-Stated)</label>
+        <input type="text" class="input" data-bind="item.reportDate" value="${escapeHtml(item.reportDate)}" placeholder="e.g., 2023-05-14" />
+      </div>
+      <div class="field">
+        <label>Measurements (Certificate-Stated)</label>
+        <input type="text" class="input" data-bind="item.ocrMeasurements" value="${escapeHtml(item.ocrMeasurements)}" placeholder="e.g., 5.60 × 5.56 × 3.89 mm" />
+      </div>
+      ${
+        item.ocrTablePct || item.ocrDepthPct
+          ? `<div class="field">
+              <label>Table % (Crown Diagram)</label>
+              <input type="text" class="input" data-bind="item.ocrTablePct" value="${escapeHtml(item.ocrTablePct)}" placeholder="e.g., 65%" />
+            </div>
+            <div class="field">
+              <label>Depth % (Table-to-Culet)</label>
+              <input type="text" class="input" data-bind="item.ocrDepthPct" value="${escapeHtml(item.ocrDepthPct)}" placeholder="e.g., 70.0%" />
+            </div>`
+          : ''
+      }
+      ${
+        item.ocrPolish || item.ocrSymmetry
+          ? `<div class="field">
+              <label>Polish (Certificate-Stated)</label>
+              <input type="text" class="input" data-bind="item.ocrPolish" value="${escapeHtml(item.ocrPolish)}" placeholder="e.g., Excellent" />
+            </div>
+            <div class="field">
+              <label>Symmetry (Certificate-Stated)</label>
+              <input type="text" class="input" data-bind="item.ocrSymmetry" value="${escapeHtml(item.ocrSymmetry)}" placeholder="e.g., Very Good" />
+            </div>`
+          : ''
+      }
+      ${
+        item.ocrGirdle || item.ocrCulet
+          ? `<div class="field">
+              <label>Girdle (Certificate-Stated)</label>
+              <input type="text" class="input" data-bind="item.ocrGirdle" value="${escapeHtml(item.ocrGirdle)}" placeholder="e.g., Thick - Very Thick (polished)" />
+            </div>
+            <div class="field">
+              <label>Culet (Certificate-Stated)</label>
+              <input type="text" class="input" data-bind="item.ocrCulet" value="${escapeHtml(item.ocrCulet)}" placeholder="e.g., None" />
+            </div>`
+          : ''
+      }
+      ${
+        item.ocrComments
+          ? `<div class="field span-2">
+              <label>Certificate Comments (Verbatim)</label>
+              <input type="text" class="input" data-bind="item.ocrComments" value="${escapeHtml(item.ocrComments)}" />
+            </div>`
+          : ''
+      }
+    `
+    : '';
 
   return `
     ${ocrBlock}
     ${provenanceBlock}
+    ${diagnosticWarningBlock}
     ${refusalBlock}
     <div class="field">
       <label>Gemological Laboratory</label>

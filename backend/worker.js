@@ -19,6 +19,13 @@ import PERSONA_AND_RULES from '../concierge-brain/persona_and_rules.md';
 import CLIENT_GUIDANCE from '../concierge-brain/client_guidance.md';
 import LAB_OCR_RULES from '../concierge-brain/lab_ocr_rules.md';
 import GEMOLOGY_CONTEXT from '../concierge-brain/gemology_context.json';
+import {
+  loadSharedScannerRules,
+  parseModelJsonResponse,
+  normalizeLabExtraction,
+  runWorkersAiWithFallback,
+  getConciergeManifest,
+} from './lib/lab-scanner.js';
 
 const MAX_FILES = 5;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024; // 25 MB safely under Resend's 40 MB email limit
@@ -596,38 +603,25 @@ async function callOpenAI({ env, systemPrompt, history, message, expectJson }) {
   return (data?.choices?.[0]?.message?.content || '').trim();
 }
 
-/* ---------- Opt-In Lab Report OCR (Gemini Multimodal / OpenAI Vision) ---------- */
+/* ---------- Opt-In Lab Report OCR (Shared Rules + Workers AI / Gemini / OpenAI) ---------- */
 
-const OCR_FIELDS = [
-  'lab',
-  'reportNumber',
-  'reportDate',
-  'stoneType',
-  'caratWeight',
-  'color',
-  'clarity',
-  'cutShape',
-  'origin',
-  'treatment',
-  'measurements',
-  'comments',
-];
-
-async function callGeminiLabOcr({ env, mimeType, base64Data }) {
+async function callGeminiLabOcr({ env, mimeType, base64Data, extractedText = '', systemPrompt = LAB_OCR_RULES }) {
   const apiKey = String(env.GEMINI_API_KEY || '').trim();
   const modelsToTry = await getGeminiCandidateModels(env, apiKey);
+  const hasText = String(extractedText || '').trim().length >= 40;
+  const userText = hasText
+    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct) and confirm this is a lab certificate. Return ONLY strict JSON.`
+    : 'Inspect this uploaded file. If it is an official gemological laboratory certificate, transcribe ONLY visibly printed certificate fields into strict JSON. If it is a jewelry or gemstone photo, refuse OCR and set isLabCertificate to false.';
 
   const tryOcrModel = async (model) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const payload = {
-      systemInstruction: { parts: [{ text: LAB_OCR_RULES }] },
+      systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [
         {
           role: 'user',
           parts: [
-            {
-              text: 'Inspect this uploaded file. If it is a gemological laboratory certificate, transcribe only the printed certificate fields into the required JSON. If it is a jewelry or gemstone photo, refuse OCR and set isLabCertificate to false.',
-            },
+            { text: userText },
             {
               inlineData: {
                 mimeType,
@@ -639,7 +633,7 @@ async function callGeminiLabOcr({ env, mimeType, base64Data }) {
       ],
       generationConfig: {
         temperature: 0.05,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 1280,
         responseMimeType: 'application/json',
         ...(model.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
@@ -682,25 +676,27 @@ async function callGeminiLabOcr({ env, mimeType, base64Data }) {
   throw new Error(`GEMINI_OCR_HTTP_${lastStatus}`);
 }
 
-async function callOpenAILabOcr({ env, mimeType, base64Data }) {
+async function callOpenAILabOcr({ env, mimeType, base64Data, extractedText = '', systemPrompt = LAB_OCR_RULES }) {
   if (mimeType === 'application/pdf') {
     throw new Error('PDF_UNSUPPORTED_ON_OPENAI');
   }
   const model = env.OPENAI_MODEL || 'gpt-4o-mini';
+  const hasText = String(extractedText || '').trim().length >= 40;
+  const userText = hasText
+    ? `Embedded PDF certificate text (verbatim source of truth for strings/clarity):\n${String(extractedText).slice(0, 6000)}\n\nUse the attached Page 1 image to verify diagram-only values (GIA crown horizontal bar = table_pct, vertical table-to-culet line = depth_pct). Return ONLY strict JSON.`
+    : 'Inspect this uploaded file. If it is an official gemological laboratory certificate, transcribe ONLY visibly printed fields into strict JSON. If it is a jewelry or gemstone photo, set isLabCertificate to false.';
+
   const payload = {
     model,
     temperature: 0.05,
-    max_tokens: 900,
+    max_tokens: 1280,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: LAB_OCR_RULES },
+      { role: 'system', content: systemPrompt },
       {
         role: 'user',
         content: [
-          {
-            type: 'text',
-            text: 'Inspect this uploaded file. If it is a gemological laboratory certificate, transcribe only the printed fields into the required JSON. If it is a jewelry or gemstone photo, set isLabCertificate to false.',
-          },
+          { type: 'text', text: userText },
           {
             type: 'image_url',
             image_url: {
@@ -720,112 +716,152 @@ async function callOpenAILabOcr({ env, mimeType, base64Data }) {
     },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`OpenAI OCR HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`OPENAI_OCR_HTTP_${res.status}`);
   const data = await res.json();
   return (data?.choices?.[0]?.message?.content || '').trim();
 }
 
-function normalizeOcrResult(rawText) {
-  const cleaned = String(rawText || '')
-    .replace(/^```json\s*/i, '')
-    .replace(/```$/i, '')
-    .trim();
-  const parsed = JSON.parse(cleaned);
-  const isLabCertificate = Boolean(parsed?.isLabCertificate);
-  const extracted = {};
-  for (const key of OCR_FIELDS) {
-    extracted[key] = isLabCertificate ? String(parsed?.extracted?.[key] || '').trim().slice(0, 240) : '';
-  }
-  return {
-    isLabCertificate,
-    refusalReason: isLabCertificate
-      ? ''
-      : String(
-          parsed?.refusalReason ||
-            'This does not appear to be an official gemological laboratory certificate. Rayan Gems Inc. never visually grades or authenticates jewelry from photos—please attach it as a regular reference photo instead.'
-        ).slice(0, 400),
-    extracted,
-  };
-}
-
-async function runLabOcrFlow({ bytes, env, origin, provider }) {
+async function runLabOcrFlow({
+  bytes,
+  extractedText = '',
+  extractionMode = '',
+  env,
+  origin,
+  provider,
+}) {
   if (!bytes || bytes.length === 0) {
-    return jsonResponse({ ok: false, error: 'Empty file uploaded for Lab Report scan.' }, 400, origin, env);
+    return jsonResponse({ ok: false, code: 'OCR_EMPTY_FILE', error: 'Empty file uploaded for Lab Report scan.' }, 400, origin, env);
   }
   if (bytes.length > MAX_OCR_BYTES) {
-    return jsonResponse({ ok: false, error: 'Lab report exceeds the 6 MB OCR scan limit. You can still attach it normally.' }, 413, origin, env);
+    return jsonResponse(
+      {
+        ok: false,
+        code: 'OCR_PAYLOAD_TOO_LARGE',
+        payloadBytes: bytes.length,
+        error: `Lab report scan image (${(bytes.length / (1024 * 1024)).toFixed(1)} MB) exceeds the 6 MB OCR scan limit. You can still attach the original file normally.`,
+      },
+      413,
+      origin,
+      env
+    );
   }
   const detectedMime = detectFileSignature(bytes);
   if (!detectedMime) {
     return jsonResponse(
-      { ok: false, error: 'Unsupported file format. Upload a JPG, PNG, WEBP, or PDF lab report.' },
+      { ok: false, code: 'OCR_UNSUPPORTED_FORMAT', error: 'Unsupported file format. Upload a JPG, PNG, WEBP, or PDF lab report.' },
       400,
       origin,
       env
     );
   }
 
+  const { rules, source: rulesSource } = await loadSharedScannerRules(env);
+  const systemPrompt = String(rules?.extraction_prompt || LAB_OCR_RULES);
   const base64Data = uint8ToBase64(bytes);
+  const cleanText = String(extractedText || '').trim().slice(0, 12000);
+  const resolvedMode =
+    extractionMode || (cleanText.length >= 40 ? 'hybrid_text_plus_vision' : 'vision_only');
 
-  try {
-    let usedProvider = provider;
-    let raw;
+  let usedProvider = '';
+  let usedModel = '';
+  let parseResult = null;
+  const attemptErrors = [];
+
+  // Tier 1: Cloudflare Workers AI (Gemma 4 26B primary -> Llama 3.2 11B Vision with 5016 auto-agree fallback)
+  if (env.AI && typeof env.AI.run === 'function' && detectedMime !== 'application/pdf') {
     try {
-      raw =
-        provider === 'gemini'
-          ? await callGeminiLabOcr({ env, mimeType: detectedMime, base64Data })
-          : await callOpenAILabOcr({ env, mimeType: detectedMime, base64Data });
-    } catch (primaryErr) {
-      if (provider === 'gemini' && detectedMime !== 'application/pdf' && String(env.OPENAI_API_KEY || '').trim()) {
-        usedProvider = 'openai';
-        raw = await callOpenAILabOcr({ env, mimeType: detectedMime, base64Data });
-      } else if (provider === 'openai' && String(env.GEMINI_API_KEY || '').trim()) {
-        usedProvider = 'gemini';
-        raw = await callGeminiLabOcr({ env, mimeType: detectedMime, base64Data });
-      } else {
-        throw primaryErr;
+      const cfOut = await runWorkersAiWithFallback({
+        aiBinding: env.AI,
+        rules,
+        extractedText: cleanText,
+        imageBase64: base64Data,
+        imageBytes: bytes,
+        mimeType: detectedMime,
+      });
+      usedProvider = cfOut.provider;
+      usedModel = cfOut.model;
+      parseResult = cfOut.parseResult;
+    } catch (cfErr) {
+      attemptErrors.push(`workers-ai: ${cfErr?.message || 'failed'}`);
+    }
+  }
+
+  // Tier 2: Gemini / OpenAI failover when Workers AI is unbound, failed, or raw PDF arrived
+  if (!parseResult || !parseResult.ok) {
+    const canGemini = Boolean(String(env.GEMINI_API_KEY || '').trim());
+    const canOpenAI = detectedMime !== 'application/pdf' && Boolean(String(env.OPENAI_API_KEY || '').trim());
+    const order = provider === 'openai' ? ['openai', 'gemini'] : ['gemini', 'openai'];
+
+    for (const p of order) {
+      if (p === 'gemini' && canGemini) {
+        try {
+          const raw = await callGeminiLabOcr({
+            env,
+            mimeType: detectedMime,
+            base64Data,
+            extractedText: cleanText,
+            systemPrompt,
+          });
+          const pr = parseModelJsonResponse(raw);
+          usedProvider = 'gemini';
+          usedModel = cachedDiscoveredGeminiModel || env.GEMINI_MODEL || 'gemini-2.5-flash';
+          parseResult = pr;
+          if (pr.ok) break;
+          attemptErrors.push(`gemini-parse: ${pr.parseError}`);
+        } catch (gErr) {
+          attemptErrors.push(`gemini: ${gErr?.message || 'failed'}`);
+        }
+      } else if (p === 'openai' && canOpenAI) {
+        try {
+          const raw = await callOpenAILabOcr({
+            env,
+            mimeType: detectedMime,
+            base64Data,
+            extractedText: cleanText,
+            systemPrompt,
+          });
+          const pr = parseModelJsonResponse(raw);
+          usedProvider = 'openai';
+          usedModel = env.OPENAI_MODEL || 'gpt-4o-mini';
+          parseResult = pr;
+          if (pr.ok) break;
+          attemptErrors.push(`openai-parse: ${pr.parseError}`);
+        } catch (oErr) {
+          attemptErrors.push(`openai: ${oErr?.message || 'failed'}`);
+        }
       }
     }
-
-    const normalized = normalizeOcrResult(raw);
-    return jsonResponse(
-      {
-        ok: true,
-        provider: usedProvider,
-        provenance: 'certificate_stated',
-        disclaimer: OCR_PROVENANCE_DISCLAIMER,
-        ...normalized,
-      },
-      200,
-      origin,
-      env
-    );
-  } catch (err) {
-    if (err?.message === 'PDF_UNSUPPORTED_ON_OPENAI') {
-      return jsonResponse(
-        {
-          ok: false,
-          code: 'OCR_PDF_UNSUPPORTED',
-          error:
-            'PDF OCR requires Gemini mode; please upload a clear screenshot/photo of the certificate or attach the PDF directly in the Photos & Paperwork step.',
-        },
-        422,
-        origin,
-        env
-      );
-    }
-    const code = /^(GEMINI|OPENAI)_[A-Z0-9_]+$/.test(err?.message || '') ? err.message : 'OCR_UPSTREAM_ERROR';
-    return jsonResponse(
-      {
-        ok: false,
-        code,
-        error: 'Unable to scan the report right now. You can enter the lab number manually or attach the file.',
-      },
-      502,
-      origin,
-      env
-    );
   }
+
+  // Normalize (also merges deterministic embedded PDF text safeguards when present)
+  const normalized = normalizeLabExtraction(
+    parseResult || { ok: false, parseError: attemptErrors.join(' | ') || 'All OCR providers failed', preview: '' },
+    cleanText,
+    rules
+  );
+
+  // If zero fields extracted and all providers errored with no text fallback, return clean warning payload
+  if (normalized.status === 'warning' && !normalized.diagnosticReason && attemptErrors.length) {
+    normalized.diagnosticReason = attemptErrors.join(' | ').slice(0, 260);
+  }
+
+  return jsonResponse(
+    {
+      ok: true,
+      provider: usedProvider || (cleanText ? 'deterministic-text' : 'none'),
+      model: usedModel || '',
+      rulesSource,
+      schemaVersion: rules?.schema_version || '1.0.0',
+      extractionMode: resolvedMode,
+      payloadBytes: bytes.length,
+      provenance: 'certificate_stated',
+      disclaimer: rules?.human_authority_notice || OCR_PROVENANCE_DISCLAIMER,
+      ...normalized,
+    },
+    200,
+    origin,
+    env
+  );
 }
 
 async function handleOcrLabMultipart(request, env, origin, clientIp) {
@@ -833,7 +869,8 @@ async function handleOcrLabMultipart(request, env, origin, clientIp) {
     return jsonResponse({ ok: false, error: 'Origin not permitted.' }, 403, origin, env);
   }
   const provider = getActiveAiProvider(env);
-  if (provider === 'off') {
+  const hasWorkersAi = Boolean(env.AI && typeof env.AI.run === 'function');
+  if (provider === 'off' && !hasWorkersAi) {
     return jsonResponse({ ok: false, ocrEnabled: false, error: 'Lab OCR is disabled.' }, 503, origin, env);
   }
   if (!checkRateLimit(clientIp, 'ocr', RATE_LIMIT_OCR)) {
@@ -862,8 +899,10 @@ async function handleOcrLabMultipart(request, env, origin, clientIp) {
     return jsonResponse({ ok: false, error: 'Please select a lab report PDF or image to scan.' }, 400, origin, env);
   }
 
+  const extractedText = String(formData.get('extracted_text') || '').slice(0, 12000);
+  const extractionMode = String(formData.get('extraction_mode') || '').slice(0, 40);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  return runLabOcrFlow({ bytes, env, origin, provider });
+  return runLabOcrFlow({ bytes, extractedText, extractionMode, env, origin, provider });
 }
 
 /* ---------- Strict Smart-Parse Allowlist & Spec Detection ---------- */
@@ -996,7 +1035,14 @@ async function handleChat(request, env, origin, clientIp) {
     } catch {
       return jsonResponse({ ok: false, error: 'Invalid base64 data.' }, 400, origin, env);
     }
-    return runLabOcrFlow({ bytes, env, origin, provider });
+    return runLabOcrFlow({
+      bytes,
+      extractedText: String(body?.extractedText || '').slice(0, 12000),
+      extractionMode: String(body?.extractionMode || '').slice(0, 40),
+      env,
+      origin,
+      provider,
+    });
   }
 
   // For chat / parse: accept a valid short-lived HMAC chat_session_token to avoid repeated Turnstile prompts
@@ -1238,6 +1284,8 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
         ['Shape / Cut', g.shapeOrCut],
         ['Carat / Dimensions', g.caratOrDimensions],
         ['Measurements (Report)', g.measurements],
+        ['Proportions (Table / Depth)', [g.tablePct ? `Table ${g.tablePct}` : '', g.depthPct ? `Depth ${g.depthPct}` : ''].filter(Boolean).join(' · ')],
+        ['Finish / Girdle / Culet', [g.polish ? `Polish: ${g.polish}` : '', g.symmetry ? `Sym: ${g.symmetry}` : '', g.girdle ? `Girdle: ${g.girdle}` : '', g.culet ? `Culet: ${g.culet}` : ''].filter(Boolean).join(' · ')],
         ['Color / Clarity / Cut', [g.color, g.clarity, g.cutGrade].filter(Boolean).join(' · ')],
         ['Fancy Diamond', [g.fancyIntensity, g.fancyHue].filter(Boolean).join(' ')],
         ['Origin / Nat-LG', [g.naturalOrLab, g.originPreferenceOrClaim].filter(Boolean).join(' · ')],
@@ -1553,13 +1601,18 @@ export default {
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
       const provider = getActiveAiProvider(env);
+      const workersAiBound = Boolean(env.AI && typeof env.AI.run === 'function');
+      const manifest = getConciergeManifest();
       return jsonResponse(
         {
           ok: true,
           service: 'rayan-gems-concierge',
-          version: '2.2',
+          version: '2.4',
+          mode: manifest?.mode || 'public-concierge',
+          sharedBrainVersion: manifest?.shared_brain?.schema_version || '1.0.0',
           aiEnabled: provider !== 'off',
-          ocrEnabled: provider !== 'off',
+          ocrEnabled: workersAiBound || provider !== 'off',
+          workersAiBound,
           provider,
           submitEnabled: Boolean(env.RESEND_API_KEY),
           turnstileRequired: Boolean(String(env.TURNSTILE_SECRET_KEY || '').trim()),

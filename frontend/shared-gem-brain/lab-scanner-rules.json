@@ -1,0 +1,66 @@
+{
+  "schema": "rayan.shared.lab_scanner_rules.v1",
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-28T14:45:00Z",
+  "lab_issuers": [
+    { "code": "GIA", "display": "GIA", "aliases": ["GIA", "Gemological Institute of America"] },
+    { "code": "GRS", "display": "GRS", "aliases": ["GRS", "GemResearch Swisslab"] },
+    { "code": "SSEF", "display": "SSEF", "aliases": ["SSEF", "Swiss Gemmological Institute"] },
+    { "code": "AGL", "display": "AGL", "aliases": ["AGL", "American Gemological Laboratories"] },
+    { "code": "GUBELIN", "display": "Gübelin", "aliases": ["GUBELIN", "GÜBELIN", "Gubelin", "Gübelin Gem Lab"] },
+    { "code": "LOTUS", "display": "Lotus", "aliases": ["LOTUS", "Lotus Gemology"] },
+    { "code": "IGI", "display": "IGI", "aliases": ["IGI", "International Gemological Institute"] },
+    { "code": "HRD", "display": "HRD", "aliases": ["HRD", "HRD Antwerp"] }
+  ],
+  "pdf_hybrid_defaults": {
+    "extract_text_via": "pdfjs-dist:page.getTextContent()",
+    "text_sort_order": "y_desc_then_x_asc",
+    "row_y_tolerance_pt": 3.0,
+    "min_embedded_text_chars": 40,
+    "render_page": 1,
+    "render_format": "image/jpeg",
+    "max_longest_edge_px": 1560,
+    "jpeg_quality": 0.88,
+    "preserve_original_pdf_for_dossier": true
+  },
+  "workers_ai_defaults": {
+    "primary_model": "@cf/google/gemma-4-26b-a4b-it",
+    "fallback_model": "@cf/meta/llama-3.2-11b-vision-instruct",
+    "max_completion_tokens": 1280,
+    "max_tokens": 1280,
+    "llama_license_error_code": 5016,
+    "llama_license_agree_payload": { "prompt": "agree" }
+  },
+  "extraction_prompt": "Extract ONLY printed gemological certificate text into raw JSON (no markdown, no prose). If the file is a jewelry/stone photo rather than an official lab certificate (GIA, GRS, SSEF, AGL, Gübelin, Lotus, IGI, HRD), return {\"isLabCertificate\":false,\"refusalReason\":\"Not an official lab certificate; jewelry photos are never graded visually.\",\"extracted\":{}}. Rules when isLabCertificate=true: 1) Read clarity verbatim (FL, IF, VVS1, VVS2, VS1, VS2, SI1, SI2, I1, I2, I3) — NEVER shorten VVS1/VVS2 to VS1/VS2. 2) On GIA proportion diagrams: top horizontal crown bar = table_pct, vertical table-to-culet line = depth_pct. 3) Keep full shape string (e.g., Square Emerald Cut), full girdle string (e.g., Thick - Very Thick (polished)), and map 'none' culet to 'None'. 4) Leave unprinted fields as \"\". Never guess or value. Return ONLY JSON: {\"isLabCertificate\":true,\"refusalReason\":\"\",\"extracted\":{\"lab\":\"\",\"reportNumber\":\"\",\"reportDate\":\"\",\"stoneType\":\"\",\"caratWeight\":\"\",\"color\":\"\",\"clarity\":\"\",\"cutShape\":\"\",\"measurements\":\"\",\"table_pct\":\"\",\"depth_pct\":\"\",\"polish\":\"\",\"symmetry\":\"\",\"fluorescence\":\"\",\"girdle\":\"\",\"culet\":\"\",\"origin\":\"\",\"treatment\":\"\",\"comments\":\"\"}}",
+  "clarity_verbatim_scale": [
+    "FL",
+    "IF",
+    "VVS1",
+    "VVS2",
+    "VS1",
+    "VS2",
+    "SI1",
+    "SI2",
+    "I1",
+    "I2",
+    "I3"
+  ],
+  "response_parser_spec": {
+    "accept_types": ["string", "object"],
+    "unwrap_paths": ["response", "choices[0].message.content", "result.response"],
+    "strip_markdown_fences": true,
+    "slice_first_brace_to_last_brace": true,
+    "normalization": {
+      "preserve_vvs_verbatim": true,
+      "map_culet_none_to": "None",
+      "preserve_full_shape": true,
+      "preserve_full_girdle": true,
+      "gia_diagram_mapping": {
+        "top_horizontal_crown_bar": "table_pct",
+        "vertical_table_to_culet_line": "depth_pct"
+      }
+    }
+  },
+  "provenance_tag": "certificate_stated",
+  "human_authority_notice": "Preliminary certificate-stated fields extracted for client review only — physical inspection and independent laboratory verification by Rayan Gems Inc. are always required. Zero binding online valuations."
+}

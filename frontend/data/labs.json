@@ -118,6 +118,23 @@
       "originRule": ""
     },
     {
+      "code": "LOTUS",
+      "retail_label": "Lotus Gemology (Bangkok)",
+      "trade_label": "Lotus",
+      "specialties": [
+        "Ruby",
+        "Sapphire",
+        "Spinel",
+        "Origin & Treatment Reports"
+      ],
+      "reportNumberHint": "Numeric report ID (e.g., 4218-9012)",
+      "reportPattern": "^[A-Za-z0-9\\-]{4,16}$",
+      "preVerifyNote": "Lotus Gemology reports specialize in ruby, sapphire, and spinel origin, treatment, and color-type grading.",
+      "tradeColorStance": "Specialized colored-stone color types (Pigeon's Blood / Royal Blue)",
+      "unheatedRule": "Distinguishes unheated vs. heated stones explicitly with full treatment notation.",
+      "originRule": "Geographic origin assessed independently alongside color callouts."
+    },
+    {
       "code": "OTHER",
       "retail_label": "Other Laboratory (AGS, EGL, Lotus, C. Dunaigre, etc.)",
       "trade_label": "Other Lab (AGS / Lotus / CDC / EGL)",

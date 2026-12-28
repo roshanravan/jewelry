@@ -9,12 +9,19 @@ type = "Text"
 globs = ["../concierge-brain/*.md"]
 fallthrough = true
 
+# Bind Cloudflare Workers AI for hybrid Lab Report OCR
+# (Primary: @cf/google/gemma-4-26b-a4b-it; Fallback: @cf/meta/llama-3.2-11b-vision-instruct)
+[ai]
+binding = "AI"
+
 [vars]
 # Plaintext non-secret defaults (override anytime in Cloudflare Dashboard -> Variables and Secrets)
 ALLOWED_ORIGIN = "https://roshanravan.omg.lol"
-ALLOW_LOCALHOST = "true"
+ALLOW_LOCALHOST = "false"
 RECIPIENT_EMAIL = "rayan.gems.inc@gmail.com"
 SENDER_EMAIL = "Rayan Gems Concierge <onboarding@resend.dev>"
+SHARED_BRAIN_BASE_URL = "https://roshanravan.omg.lol/jewelry/shared-gem-brain"
+SHARED_BRAIN_TTL_SEC = "600"
 AI_PROVIDER = "gemini"
 GEMINI_MODEL = "gemini-2.5-flash"
 OPENAI_MODEL = "gpt-4o-mini"

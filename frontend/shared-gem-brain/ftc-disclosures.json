@@ -1,0 +1,52 @@
+{
+  "schema": "rayan.shared.ftc_disclosures.v1",
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-28T14:45:00Z",
+  "public_safe": true,
+  "contains_pricing": false,
+  "ftc_disclaimer": "Educational gemological & FTC 16 CFR Part 23 reference only — not legal advice, authentication, or a formal appraisal. Physical inspection and verification are performed exclusively by Rayan Gems Inc.",
+  "misnomers": [
+    { "phrase": "smoky topaz", "actual_species": "Smoky quartz (confirm quartz vs. topaz)", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "paraiba topaz", "actual_species": "Do not infer Paraíba tourmaline identity or treatment", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "golden topaz", "actual_species": "Confirm citrine quartz vs. imperial/precious topaz", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "mystic topaz", "actual_species": "Verify substrate mineral and surface coating/diffusion treatment", "citation": "FTC 16 CFR §23.24" },
+    { "phrase": "majorca cultured", "actual_species": "Imitation glass/bead pearl (must NOT be called cultured)", "citation": "FTC 16 CFR §23.21(a)" },
+    { "phrase": "majorica cultured", "actual_species": "Imitation pearl brand (must NOT be called cultured)", "citation": "FTC 16 CFR §23.21(a)" },
+    { "phrase": "created ruby", "actual_species": "Laboratory-grown ruby (prominent qualification required immediately preceding ruby)", "citation": "FTC 16 CFR §23.25(b)" },
+    { "phrase": "brazilian emerald", "actual_species": "Green tourmaline (NOT emerald/beryl)", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "balas ruby", "actual_species": "Red spinel (NOT ruby/corundum)", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "evening emerald", "actual_species": "Peridot / olivine (NOT emerald/beryl)", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "herkimer diamond", "actual_species": "Doubly terminated quartz crystal (NOT diamond)", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "bohemian ruby", "actual_species": "Pyrope garnet or rose quartz (NOT ruby)", "citation": "FTC 16 CFR §23.26" },
+    { "phrase": "cultured glass", "actual_species": "Imitation glass bead (cannot be called cultured pearl)", "citation": "FTC 16 CFR §23.21(a)" }
+  ],
+  "contradiction_keywords": [
+    "untreated",
+    "unheated",
+    "no heat",
+    "no treatment",
+    "no oil",
+    "natural unheated"
+  ],
+  "enhancement_codes": [
+    { "code": "N", "name": "Not Enhanced (Natural / Untreated)", "stability": "Excellent" },
+    { "code": "E", "name": "Routine Enhancement (General)", "stability": "Good to Excellent" },
+    { "code": "H", "name": "Heating (Thermal Enhancement)", "stability": "Excellent (permanent)" },
+    { "code": "H(a)/H(b)", "name": "Heating with Insignificant to Minor Residue", "stability": "Good to Very Good" },
+    { "code": "H(c)/H(d)", "name": "Heating with Moderate to Significant Flux Residue", "stability": "Fair (special care required)" },
+    { "code": "F", "name": "Fracture / Clarity Filling", "stability": "Fair to Poor" },
+    { "code": "CE", "name": "Lead-Glass Composite Filling", "stability": "Poor (fragile & acid-soluble)" },
+    { "code": "U", "name": "Lattice Diffusion (Ti, Be, Cu)", "stability": "Good (Be bulk) / Fair (Ti rim)" },
+    { "code": "HPHT", "name": "High-Pressure High-Temperature Color Modification", "stability": "Excellent (permanent)" },
+    { "code": "I", "name": "Impregnation (Polymer / Resin / Wax)", "stability": "Fair to Good" },
+    { "code": "C", "name": "Surface Coating / Thin Film", "stability": "Poor to Fair" },
+    { "code": "O", "name": "Oiling / Resin Surface-Reaching Filling (Emerald)", "stability": "Fair (cedarwood oil reversible; hardened resin low reversibility)" }
+  ],
+  "trade_color_term_cautions": [
+    { "term": "Pigeon's Blood", "species": "Ruby (Corundum)", "note": "SSEF & Gübelin strictly require no indications of heating; GRS permits standard heat with separate disclosure." },
+    { "term": "Royal Blue", "species": "Blue Sapphire (Corundum)", "note": "SSEF & Gübelin strictly require no indications of heating; criteria vary by laboratory." },
+    { "term": "Kashmir Blue", "species": "Blue Sapphire (Corundum)", "note": "Geographic origin determination only — not a color-only grade." },
+    { "term": "Padparadscha", "species": "Pinkish-Orange Sapphire", "note": "Harmonized under LMHC Information Sheet #4." },
+    { "term": "Paraíba", "species": "Cuprian Elbaite / Liddicoatite Tourmaline", "note": "Harmonized under LMHC Information Sheet #6." }
+  ]
+}

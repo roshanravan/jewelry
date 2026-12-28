@@ -29,6 +29,7 @@ import {
   addNewItemToState,
 } from './flows.js';
 import { bindUploaderEvents } from './uploader.js';
+import { prepareLabScanPayload } from './pdf-hybrid.js';
 import { createHallmarkDecoder } from './helpers.js';
 import { createAiDesk } from './ai-desk.js';
 import { initTurnstile, initWebAnalytics, getTurnstileToken, warmTurnstileToken, isTurnstileErrorResponse } from './turnstile.js';
@@ -578,28 +579,69 @@ async function handleWebSubmit(btnEl) {
   }
 }
 
-/* ---------- Opt-In Lab Report OCR Handler (/api/ocr-lab) ---------- */
+/* ---------- Opt-In Lab Report OCR Handler (/api/ocr-lab, Hybrid PDF-Text + Capped JPEG) ---------- */
 async function handleLabOcrScan(file, btnEl) {
   const maxOcrBytes = CONCIERGE_CONFIG.UPLOAD_LIMITS.ocrMaxBytes || 6 * 1024 * 1024;
-  if (file.size > maxOcrBytes) {
-    showToast('Report exceeds the 6 MB OCR scan limit. You can still attach it normally on the Photos step.');
-    return;
-  }
-
   const endpoint = (CONCIERGE_CONFIG.WORKER_ENDPOINT || '').replace(/\/+$/, '');
   const item = STATE.items[STATE.activeItemIndex] || STATE.items[0];
   if (!endpoint || !item) return;
 
   const originalLabel = btnEl.textContent;
   btnEl.disabled = true;
-  btnEl.textContent = 'Scanning Certificate…';
+  btnEl.textContent = 'Preparing Certificate…';
   item.ocrRefusalNotice = '';
+  item.ocrDiagnosticWarning = '';
+
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
 
   try {
+    // 1) Hybrid client preprocessor: for PDFs extracts (y,x)-sorted text via pdfjs-dist
+    //    AND renders Page 1 to capped JPEG (<=1560px, q=0.88), leaving original PDF untouched.
+    const prepared = await prepareLabScanPayload(file);
+    const scanFile = prepared.scanFile;
+
+    if (scanFile.size > maxOcrBytes) {
+      item.ocrExtracted = false;
+      item.ocrPopulatedCount = 0;
+      item.ocrDiagnosticWarning = `Prepared scan payload (${(scanFile.size / (1024 * 1024)).toFixed(2)} MB) exceeds the 6 MB OCR scan limit. Attach the original file on the Photos & Paperwork step or enter specs manually.`;
+      renderWorkspace();
+      showToast('Scan payload exceeds 6 MB OCR cap — see diagnostic warning.');
+      return;
+    }
+
+    // Preserve the original untouched PDF for the Resend intake dossier if room remains
+    if (isPdf) {
+      const limits = CONCIERGE_CONFIG.UPLOAD_LIMITS;
+      const alreadyAttached = STATE.attachments.some((a) => a.name === file.name && a.size === file.size);
+      const totalBytes = STATE.attachments.reduce((acc, a) => acc + a.size, 0);
+      if (!alreadyAttached && STATE.attachments.length < limits.maxFiles && totalBytes + file.size <= limits.maxTotalBytes) {
+        STATE.attachments.push({
+          file, // Original untouched PDF
+          name: file.name,
+          type: 'application/pdf',
+          size: file.size,
+          originalSize: file.size,
+          optimized: false,
+          previewUrl: null,
+          isReferenceDoc: true,
+          documentRole: 'reference_document',
+          provenance: 'client_supplied_unverified',
+        });
+      }
+    }
+
+    btnEl.textContent =
+      prepared.extractionMode === 'hybrid_text_plus_vision'
+        ? 'Scanning PDF Text + Diagram…'
+        : 'Scanning Certificate…';
+
     const ocrWithToken = async (forceRefresh = false) => {
       const turnstileToken = await getTurnstileToken('ocr_lab', { forceRefresh });
       const fd = new FormData();
-      fd.append('file', file, file.name);
+      fd.append('file', scanFile, scanFile.name);
+      if (prepared.extractedText) fd.append('extracted_text', prepared.extractedText);
+      fd.append('extraction_mode', prepared.extractionMode);
+      fd.append('original_filename', file.name || '');
       if (turnstileToken) fd.append('cf_turnstile_token', turnstileToken);
 
       const res = await fetch(`${endpoint}/api/ocr-lab`, {
@@ -622,15 +664,25 @@ async function handleLabOcrScan(file, btnEl) {
     }
 
     if (!res.ok || !json.ok) {
+      const kb = Math.round(scanFile.size / 1024);
+      const reason = json.error || `OCR service returned HTTP ${res.status}`;
       console.warn('[Lab OCR] Scan failed', {
         status: res.status,
         code: json.code || `HTTP_${res.status}`,
+        payloadKB: kb,
         turnstileErrors: json.turnstileErrors || [],
       });
-      throw new Error(json.error || `OCR service returned ${res.status}`);
+      item.ocrExtracted = false;
+      item.ocrPopulatedCount = 0;
+      item.ocrDiagnosticWarning = `${reason} (Payload: ${kb} KB, mode: ${prepared.extractionMode}, status: ${json.code || `HTTP_${res.status}`}). Enter specs manually or attach the original report.`;
+      renderWorkspace();
+      showToast('Lab report scan returned a diagnostic warning.');
+      return;
     }
 
     if (!json.isLabCertificate) {
+      item.ocrExtracted = false;
+      item.ocrPopulatedCount = 0;
       item.ocrRefusalNotice =
         json.refusalReason ||
         'This file does not appear to be an official gemological lab certificate. Please attach jewelry photos in the regular Reference Photos uploader instead.';
@@ -648,7 +700,7 @@ async function handleLabOcrScan(file, btnEl) {
       }
     };
 
-    const validLabs = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'HRD', 'IGI', 'OTHER']);
+    const validLabs = new Set(['GIA', 'AGL', 'GRS', 'SSEF', 'GUBELIN', 'LOTUS', 'HRD', 'IGI', 'OTHER']);
     if (ex.lab) {
       const normLab = String(ex.lab).toUpperCase().replace('Ü', 'U').trim();
       setIf('laboratory', validLabs.has(normLab) ? normLab : 'OTHER');
@@ -660,7 +712,14 @@ async function handleLabOcrScan(file, btnEl) {
     setIf('clarity', ex.clarity);
     setIf('shapeOrCut', ex.cutShape);
     setIf('originPreferenceOrClaim', ex.origin);
+    setIf('fluorescence', ex.fluorescence);
     setIf('ocrMeasurements', ex.measurements);
+    setIf('ocrTablePct', ex.table_pct);
+    setIf('ocrDepthPct', ex.depth_pct);
+    setIf('ocrPolish', ex.polish);
+    setIf('ocrSymmetry', ex.symmetry);
+    setIf('ocrGirdle', ex.girdle);
+    setIf('ocrCulet', ex.culet);
     setIf('ocrComments', ex.comments);
 
     if (ex.stoneType) {
@@ -694,7 +753,6 @@ async function handleLabOcrScan(file, btnEl) {
       } else if (trLower.includes('hpht') || trLower.includes('laser')) {
         setIf('treatmentStatus', 'hpht_clarity');
       }
-      // Always preserve verbatim certificate treatment wording in reportComments if not already present
       if (!item.ocrComments.toLowerCase().includes(trLower)) {
         item.ocrComments = item.ocrComments
           ? `${item.ocrComments} | Treatment: ${ex.treatment}`
@@ -702,16 +760,41 @@ async function handleLabOcrScan(file, btnEl) {
       }
     }
 
+    // Strict Zero-Field Guardrail: NEVER show a green success banner when populatedCount === 0!
+    const populatedCount = Number(json.populatedCount ?? applied);
+    if (applied === 0 || populatedCount === 0 || json.status === 'warning') {
+      const kb = Math.round(scanFile.size / 1024);
+      const previewBit = json.rawPreview ? ` · Preview: "${String(json.rawPreview).slice(0, 120)}"` : '';
+      const diag =
+        json.diagnosticReason ||
+        'No structured certificate fields could be extracted from this file. Try a clearer Page 1 scan or enter the report number manually.';
+      item.ocrExtracted = false;
+      item.ocrPopulatedCount = 0;
+      item.ocrDiagnosticWarning = `${diag} (Payload: ${kb} KB${prepared.renderDims ? `, ${prepared.renderDims}` : ''}, mode: ${prepared.extractionMode}${json.model ? `, model: ${json.model}` : ''}${previewBit})`;
+      saveDraft(STATE);
+      renderWorkspace();
+      showToast('0 fields extracted — check the diagnostic warning below.');
+      return;
+    }
+
     item.ocrExtracted = true;
+    item.ocrPopulatedCount = applied;
     item.ocrSourceFile = file.name;
+    item.ocrExtractionMode = prepared.extractionMode;
+    item.ocrDiagnosticWarning = '';
     item.observationBasis = 'certificate_stated';
     if (STATE.mode === 'appraisal') item.includeGemLabDetails = true;
 
     saveDraft(STATE);
     renderWorkspace();
-    showToast(`Extracted ${applied} certificate-stated field(s) — please review carefully.`);
+    showToast(`Extracted ${applied} preliminary certificate-stated field(s) — please review carefully.`);
   } catch (err) {
-    showToast(err?.message || 'Unable to scan certificate right now. Enter specs manually or attach the report.');
+    const kb = Math.round((file?.size || 0) / 1024);
+    item.ocrExtracted = false;
+    item.ocrPopulatedCount = 0;
+    item.ocrDiagnosticWarning = `${err?.message || 'Unable to scan certificate right now.'} (File: ${kb} KB). Enter specs manually or attach the original report.`;
+    renderWorkspace();
+    showToast('Unable to scan certificate — see diagnostic warning.');
   } finally {
     btnEl.disabled = false;
     btnEl.textContent = originalLabel;

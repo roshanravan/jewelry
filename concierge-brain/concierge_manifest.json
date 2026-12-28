@@ -1,0 +1,91 @@
+{
+  "schema": "rayan.concierge.local_manifest.v1",
+  "mode": "public-concierge",
+  "project": "roshanravan/jewelry",
+  "shared_brain": {
+    "schema_version": "1.0.0",
+    "base_url": "https://roshanravan.omg.lol/jewelry/shared-gem-brain",
+    "edge_cache_ttl_seconds": 600,
+    "bundled_local_fallback": true
+  },
+  "allowed_ui_fields": {
+    "item": [
+      "category",
+      "itemType",
+      "speciesOrVariety",
+      "shapeOrCut",
+      "caratOrDimensions",
+      "color",
+      "clarity",
+      "cutGrade",
+      "fluorescence",
+      "fancyIntensity",
+      "fancyHue",
+      "originPreferenceOrClaim",
+      "treatmentStatus",
+      "metal",
+      "hallmarks",
+      "signedHouse",
+      "eraOrPeriod",
+      "condition",
+      "laboratory",
+      "reportNumber",
+      "reportDate",
+      "ocrMeasurements",
+      "ocrTablePct",
+      "ocrDepthPct",
+      "ocrPolish",
+      "ocrSymmetry",
+      "ocrGirdle",
+      "ocrCulet",
+      "ocrComments",
+      "notes"
+    ],
+    "commercial": [
+      "budgetOrTarget",
+      "askingTerms",
+      "timelineOrUrgency",
+      "occasionOrGoal",
+      "sellingGoal",
+      "submissionType",
+      "requestType",
+      "offerType"
+    ],
+    "appraisal": [
+      "appraisalDeliveryPreference",
+      "feeConfirmationAcknowledged",
+      "function",
+      "purpose",
+      "desiredValue",
+      "hasInsurance"
+    ]
+  },
+  "security": {
+    "turnstile_verification": "enforced_on_submit_ocr_and_chat_turn_1",
+    "chat_session_pass": "hmac_sha256_origin_ip_bound_20m_ttl",
+    "rate_limits_per_10m": {
+      "chat": 30,
+      "ocr_lab": 12,
+      "submit": 8
+    },
+    "public_file_storage": false,
+    "original_pdf_preserved_for_resend": true
+  },
+  "compliance": {
+    "mandatory_physical_inspection": true,
+    "zero_binding_online_valuations": true,
+    "zero_photo_authentication": true,
+    "provenance_tiers": [
+      "certificate_stated",
+      "client_reported",
+      "ai_assisted",
+      "client_supplied_unverified"
+    ],
+    "preliminary_ocr_notice": "AI-extracted fields are preliminary certificate-stated data and must be reviewed before submission. Physical inspection by Rayan Gems Inc. is always required; zero binding online valuations."
+  },
+  "delivery": {
+    "channel": "resend_transient_email",
+    "structured_attachment": "dossier_${caseId}.json",
+    "persistent_database": false
+  }
+}

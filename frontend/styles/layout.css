@@ -1281,6 +1281,12 @@ a:hover {
   background: var(--status-warn-bg);
 }
 
+.ocr-warning-box {
+  border-color: color-mix(in srgb, var(--status-danger) 45%, var(--status-warn));
+  border-left: 3.5px solid var(--status-warn);
+  word-break: break-word;
+}
+
 .insight-box.is-conflict {
   border-color: color-mix(in srgb, var(--status-danger) 42%, transparent);
   border-left-color: var(--status-danger);

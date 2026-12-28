@@ -131,6 +131,12 @@ export function buildDossierPayload(state, data) {
         shapeOrCut: item.shapeOrCut,
         caratOrDimensions: item.caratOrDimensions,
         measurements: item.ocrMeasurements || '',
+        tablePct: item.ocrTablePct || '',
+        depthPct: item.ocrDepthPct || '',
+        polish: item.ocrPolish || '',
+        symmetry: item.ocrSymmetry || '',
+        girdle: item.ocrGirdle || '',
+        culet: item.ocrCulet || '',
         color: item.color,
         clarity: item.clarity,
         cutGrade: item.cutGrade,
@@ -317,7 +323,25 @@ export function formatDossierText(state, data, { forWhatsApp = false } = {}) {
       ['Item Type', it.itemType],
       ['Gemstone / Species', it.gemstone.speciesOrVariety],
       ['Shape / Cut', it.gemstone.shapeOrCut],
-      ['Carat / Dimensions', it.gemstone.caratOrDimensions],
+      ['Weight / Size', it.gemstone.caratOrDimensions],
+      ['Measurements', it.gemstone.measurements],
+      [
+        'Proportions',
+        [it.gemstone.tablePct ? `Table ${it.gemstone.tablePct}` : '', it.gemstone.depthPct ? `Depth ${it.gemstone.depthPct}` : '']
+          .filter(Boolean)
+          .join(' · '),
+      ],
+      [
+        'Finish / Girdle / Culet',
+        [
+          it.gemstone.polish ? `Polish: ${it.gemstone.polish}` : '',
+          it.gemstone.symmetry ? `Sym: ${it.gemstone.symmetry}` : '',
+          it.gemstone.girdle ? `Girdle: ${it.gemstone.girdle}` : '',
+          it.gemstone.culet ? `Culet: ${it.gemstone.culet}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      ],
       ['Color', it.gemstone.color],
       ['Fancy Color', [it.gemstone.fancyIntensity, it.gemstone.fancyHue].filter(Boolean).join(' ')],
       ['Clarity', it.gemstone.clarity],
@@ -480,6 +504,16 @@ export function renderDossierCard(containerEl, state, data) {
         ['Shape / Cut', it.gemstone.shapeOrCut],
         ['Weight / Size', it.gemstone.caratOrDimensions],
         ['Measurements', it.gemstone.measurements],
+        [
+          'Proportions',
+          [it.gemstone.tablePct ? `Table ${it.gemstone.tablePct}` : '', it.gemstone.depthPct ? `Depth ${it.gemstone.depthPct}` : '']
+            .filter(Boolean)
+            .join(' · '),
+        ],
+        [
+          'Girdle / Culet',
+          [it.gemstone.girdle, it.gemstone.culet ? `Culet: ${it.gemstone.culet}` : ''].filter(Boolean).join(' · '),
+        ],
         ['Color / Clarity', [it.gemstone.color, it.gemstone.clarity].filter(Boolean).join(' · ')],
         ['Fancy', [it.gemstone.fancyIntensity, it.gemstone.fancyHue].filter(Boolean).join(' ')],
         ['Origin', it.gemstone.originPreferenceOrClaim],

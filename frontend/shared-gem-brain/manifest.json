@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "bundle_id": "rayan-gems-shared-gem-brain",
+  "updated_at": "2026-12-28T14:45:00Z",
+  "public_safe": true,
+  "contains_secrets_or_pii": false,
+  "contains_pricing": false,
+  "cache_ttl_seconds": 600,
+  "published_base_url": "https://roshanravan.omg.lol/jewelry/shared-gem-brain",
+  "raw_github_base_url": "https://raw.githubusercontent.com/roshanravan/jewelry/main/frontend/shared-gem-brain",
+  "files": {
+    "lab_scanner_rules": {
+      "path": "lab-scanner-rules.json",
+      "schema": "rayan.shared.lab_scanner_rules.v1",
+      "description": "Lab issuer registry, hybrid pdfjs-dist text + capped-JPEG defaults, lean strict-JSON prompt, and response parser/normalizer spec."
+    },
+    "gem_taxonomy": {
+      "path": "gem-taxonomy.json",
+      "schema": "rayan.shared.gem_taxonomy.v1",
+      "description": "Public trade reference taxonomies for labs, shapes, 4Cs, fancy diamonds, colored stones, pearls, metals, purity stamps, eras, signed houses, and classic origins."
+    },
+    "ftc_disclosures": {
+      "path": "ftc-disclosures.json",
+      "schema": "rayan.shared.ftc_disclosures.v1",
+      "description": "FTC 16 CFR Part 23 misnomers, contradiction rules, AGTA/CIBJO enhancement codes, emerald fillers, and trade color term cautions."
+    }
+  }
+}
