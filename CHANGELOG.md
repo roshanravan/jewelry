@@ -2,6 +2,13 @@
 
 All notable user-facing changes to **Rayan Gems Inc. — Smart Jewelry Concierge Platform** (`roshanravan/jewelry`) are documented in this file. Never record API keys, secrets, tokens, or client PII here.
 
+## [2.4.2] - 2026-12-28
+
+### Added
+- **Searchable Multi-Select Trade Affiliations (`trade-sell` & `trade-buy`):** Replaced the single Trade Affiliation `<select>` with a searchable multi-select chip picker pre-seeded with `JBT`, `RapNet`, `Polygon`, `Independent / Private Dealer`, and all 16 core jewelry & gemology trade organizations (`JA`, `AGS`, `GIA`, `JVC`, `DDC`, `WJA`, `NAJA`, `MJSA`, `IGI`, `DCA`, `WFDB`, `AGTA`, `CPAA`, `RJC`, `NCDIA`, `DMIA` — `DDC` and `WFDB` deduplicated; phone numbers omitted).
+- **Inline Custom "+ Add unlisted affiliation":** Supports adding one or more unlisted bourses/guilds (`source: 'manual'`) via inline button or Enter key, with case-insensitive/whitespace/acronym deduplication, `sessionStorage` draft persistence/clear, and backward-compatible migration of legacy single-string drafts.
+- **Multi-Affiliation Dossier & Email Serialization:** Exports `client.tradeAffiliations` as an array in `dossier_${caseId}.json` and `/api/submit` while rendering comma-separated affiliations across the live Digital Case Dossier, Copy Formatted Dossier, compact `mailto:` (`< 1,800` chars), WhatsApp dispatch, Print/Save PDF, and Resend HTML emails.
+
 ## [2.4.1] - 2026-12-28
 
 ### Fixed

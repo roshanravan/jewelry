@@ -7,6 +7,12 @@ import { MODE_META, createEmptyItem } from './state.js';
 import { escapeHtml } from './dossier.js';
 import { evaluateItemInsights, evaluateAppraisalInsight, getTreatmentOptionsForItem } from './insights.js';
 import { renderUploaderHtml } from './uploader.js';
+import {
+  SEEDED_TRADE_AFFILIATIONS,
+  filterSeededAffiliations,
+  isAffiliationSelected,
+  normalizeTradeAffiliationsList,
+} from './trade-affiliations.js';
 
 const RETAIL_CATEGORIES = [
   { value: 'Natural Diamond', sub: 'Loose or mounted colorless diamonds' },
@@ -322,8 +328,6 @@ const APPRAISAL_PURPOSES = [
   'Wholesale Value',
   'Other',
 ];
-
-const TRADE_AFFILIATIONS = ['DDC', 'WFDB', 'JBT', 'RapNet', 'Polygon', 'Independent / Private Dealer'];
 
 export function getStepsForMode(mode) {
   switch (mode) {
@@ -1410,7 +1414,123 @@ function renderTradeSpecsFields(state, data, ocrEnabled = false) {
   `;
 }
 
-function renderDealerContactFields(state) {
+export function renderTradeAffiliationPicker(state, { affMenuOpen = false, affQuery = '' } = {}) {
+  const legacyAff =
+    state.client?.tradeAffiliation === 'Other' && state.otherValues?.['client.tradeAffiliation']
+      ? state.otherValues['client.tradeAffiliation']
+      : state.client?.tradeAffiliation || '';
+  const selected = normalizeTradeAffiliationsList(state.client?.tradeAffiliations, legacyAff);
+  const filtered = filterSeededAffiliations(affQuery);
+  const groups = ['Trade Platforms & Networks', 'Jewelry & Gemology Trade Organizations'];
+  const isOpen = Boolean(affMenuOpen || String(affQuery || '').trim());
+  const trimmedQuery = String(affQuery || '').trim();
+
+  const chipsHtml = selected.length
+    ? `<div class="affiliation-chips" role="list" aria-label="Selected trade affiliations">
+        ${selected
+          .map(
+            (entry) => `
+              <span class="affiliation-chip ${entry.source === 'manual' ? 'is-manual' : ''}" role="listitem" data-aff-source="${escapeHtml(entry.source)}">
+                <span class="affiliation-chip-label">${escapeHtml(entry.label)}</span>
+                ${entry.source === 'manual' ? '<span class="affiliation-chip-manual-tag">Custom</span>' : ''}
+                <button
+                  type="button"
+                  class="affiliation-chip-remove"
+                  data-aff-remove="${escapeHtml(entry.id)}"
+                  aria-label="Remove ${escapeHtml(entry.label)}"
+                  title="Remove ${escapeHtml(entry.label)}"
+                >×</button>
+              </span>
+            `
+          )
+          .join('')}
+      </div>`
+    : '';
+
+  const optionsHtml = filtered.length
+    ? groups
+        .map((groupName) => {
+          const subset = filtered.filter((o) => o.group === groupName);
+          if (!subset.length) return '';
+          return `
+            <div class="affiliation-group">
+              <div class="affiliation-group-label">${escapeHtml(groupName)}</div>
+              ${subset
+                .map((opt) => {
+                  const active = isAffiliationSelected(selected, opt.id);
+                  return `
+                    <button
+                      type="button"
+                      class="affiliation-option ${active ? 'is-selected' : ''}"
+                      data-aff-toggle="${escapeHtml(opt.id)}"
+                      aria-pressed="${active ? 'true' : 'false'}"
+                    >
+                      <span class="affiliation-check" aria-hidden="true">${active ? '✓' : ''}</span>
+                      <span class="affiliation-option-text">${escapeHtml(opt.label)}</span>
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          `;
+        })
+        .join('')
+    : `<div class="affiliation-empty">
+        <span>No listed affiliation matches “${escapeHtml(trimmedQuery)}”.</span>
+        <button type="button" class="btn btn-outline-gold btn-sm" data-aff-add-from-query="1">
+          + Add “${escapeHtml(trimmedQuery)}”
+        </button>
+      </div>`;
+
+  return `
+    <div class="affiliation-picker" data-aff-picker="1">
+      ${chipsHtml}
+      <div class="affiliation-control-row">
+        <input
+          type="text"
+          class="input affiliation-search-input"
+          data-aff-search="1"
+          value="${escapeHtml(affQuery)}"
+          placeholder="Search DDC, GIA, AGTA, RapNet, JBT… or type unlisted &amp; press Enter"
+          autocomplete="off"
+          aria-expanded="${isOpen ? 'true' : 'false'}"
+          aria-label="Search trade affiliations or press Enter to add custom"
+        />
+        <button
+          type="button"
+          class="btn btn-outline-gold btn-sm affiliation-toggle-btn"
+          data-aff-toggle-menu="1"
+          aria-expanded="${isOpen ? 'true' : 'false'}"
+        >
+          ${isOpen ? 'Close ▴' : `Browse (${SEEDED_TRADE_AFFILIATIONS.length}) ▾`}
+        </button>
+      </div>
+      <div class="affiliation-menu" ${isOpen ? '' : 'hidden'} role="region" aria-label="Trade affiliation options">
+        <div class="affiliation-options-scroll">
+          ${optionsHtml}
+        </div>
+        <div class="affiliation-add-row">
+          <input
+            type="text"
+            class="input affiliation-custom-input"
+            data-aff-custom-input="1"
+            placeholder="Unlisted bourse, guild, or association…"
+            aria-label="Add unlisted affiliation"
+          />
+          <button type="button" class="btn btn-outline-gold btn-sm" data-aff-add-custom="1">
+            + Add unlisted affiliation
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDealerContactFields(state, uiState = {}) {
+  const count = normalizeTradeAffiliationsList(
+    state.client?.tradeAffiliations,
+    state.client?.tradeAffiliation || ''
+  ).length;
   return `
     <div class="form-grid">
       <div class="field">
@@ -1421,15 +1541,15 @@ function renderDealerContactFields(state) {
         <label>Company Name <span class="req-star">*</span></label>
         <input type="text" class="input" data-bind="client.company" value="${escapeHtml(state.client.company)}" placeholder="Firm / Trading entity" required />
       </div>
-      <div class="field">
-        <label>Trade Affiliation</label>
-        ${renderSelectWithOther(state, 'client.tradeAffiliation', TRADE_AFFILIATIONS, state.client.tradeAffiliation, 'Select affiliation…', 'Specify trade bourse / affiliation…')}
+      <div class="field span-2">
+        <label>Trade Affiliations${count ? ` (${count} selected)` : ' (Multi-Select)'}</label>
+        ${renderTradeAffiliationPicker(state, uiState)}
       </div>
       <div class="field">
         <label>Email <span class="req-star">*</span></label>
         <input type="email" class="input" data-bind="client.email" value="${escapeHtml(state.client.email)}" placeholder="desk@company.com" required />
       </div>
-      <div class="field span-2">
+      <div class="field">
         <label>Mobile / WhatsApp #</label>
         <input type="tel" class="input" data-bind="client.mobile" value="${escapeHtml(state.client.mobile)}" placeholder="+1 (___) ___-____" />
       </div>
@@ -1452,7 +1572,7 @@ function renderTradeBuyAdvisoryStrip() {
   `;
 }
 
-function renderTradeRapidSheet(state, data, ocrEnabled = false) {
+function renderTradeRapidSheet(state, data, ocrEnabled = false, uiState = {}) {
   const isBuy = state.mode === 'trade-buy';
   return `
     <h2 class="step-heading">${isBuy ? '47th St Rapid RFQ &amp; Memo Sheet' : '47th St Rapid Trade Offer Sheet'}</h2>
@@ -1559,14 +1679,14 @@ function renderTradeRapidSheet(state, data, ocrEnabled = false) {
 
     <div class="rapid-section">
       <h3 class="rapid-section-title">4 · Dealer Verification &amp; Dispatch</h3>
-      ${renderDealerContactFields(state)}
+      ${renderDealerContactFields(state, uiState)}
       ${renderDispatchPanel(state, { submitLabel: isBuy ? 'Submit Trade RFQ Dossier' : 'Submit Trade Offer Dossier' })}
     </div>
   `;
 }
 
-function renderTradeBuyStep(stepId, state, data, ocrEnabled = false) {
-  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data, ocrEnabled);
+function renderTradeBuyStep(stepId, state, data, ocrEnabled = false, uiState = {}) {
+  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data, ocrEnabled, uiState);
 
   if (stepId === 'request') {
     return `
@@ -1624,13 +1744,13 @@ function renderTradeBuyStep(stepId, state, data, ocrEnabled = false) {
   return `
     <h2 class="step-heading">Dealer Verification &amp; Dispatch</h2>
     <p class="step-subcopy">Trade credentials enable direct wholesale response and memo review.</p>
-    ${renderDealerContactFields(state)}
+    ${renderDealerContactFields(state, uiState)}
     ${renderDispatchPanel(state, { submitLabel: 'Submit Trade RFQ Dossier' })}
   `;
 }
 
-function renderTradeSellStep(stepId, state, data, ocrEnabled = false) {
-  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data, ocrEnabled);
+function renderTradeSellStep(stepId, state, data, ocrEnabled = false, uiState = {}) {
+  if (state.layout === 'rapid') return renderTradeRapidSheet(state, data, ocrEnabled, uiState);
 
   if (stepId === 'offer') {
     return `
@@ -1699,7 +1819,7 @@ function renderTradeSellStep(stepId, state, data, ocrEnabled = false) {
   return `
     <h2 class="step-heading">Dealer Verification &amp; Dispatch</h2>
     <p class="step-subcopy">Confirm your trade contact details to dispatch this confidential offer dossier.</p>
-    ${renderDealerContactFields(state)}
+    ${renderDealerContactFields(state, uiState)}
     ${renderDispatchPanel(state, { submitLabel: 'Submit Trade Offer Dossier' })}
   `;
 }
@@ -2047,7 +2167,11 @@ function renderAppraisalStep(stepId, state, data, ocrEnabled = false) {
   `;
 }
 
-export function renderActiveStep(state, data, { ocrEnabled = false } = {}) {
+export function renderActiveStep(
+  state,
+  data,
+  { ocrEnabled = false, affMenuOpen = false, affQuery = '' } = {}
+) {
   if (state.submitted) {
     const meta = MODE_META[state.mode] || { title: 'Concierge Dossier' };
     return `
@@ -2073,10 +2197,11 @@ export function renderActiveStep(state, data, { ocrEnabled = false } = {}) {
   const currentStep = steps[state.stepIndex] || steps[0];
   let body = '';
 
+  const uiState = { affMenuOpen, affQuery };
   if (state.mode === 'retail-buy') body = renderRetailBuyStep(currentStep.id, state, data);
   else if (state.mode === 'retail-sell' || state.mode === 'estate') body = renderRetailSellStep(currentStep.id, state, data, ocrEnabled);
-  else if (state.mode === 'trade-buy') body = renderTradeBuyStep(currentStep.id, state, data, ocrEnabled);
-  else if (state.mode === 'trade-sell') body = renderTradeSellStep(currentStep.id, state, data, ocrEnabled);
+  else if (state.mode === 'trade-buy') body = renderTradeBuyStep(currentStep.id, state, data, ocrEnabled, uiState);
+  else if (state.mode === 'trade-sell') body = renderTradeSellStep(currentStep.id, state, data, ocrEnabled, uiState);
   else if (state.mode === 'appraisal') body = renderAppraisalStep(currentStep.id, state, data, ocrEnabled);
 
   const isRapid = state.layout === 'rapid';

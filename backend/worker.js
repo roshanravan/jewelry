@@ -1226,10 +1226,18 @@ function buildEmailHtml(dossier, attachmentSummaries, jsonFilename) {
     </table>`;
   };
 
+  const tradeAffiliationText =
+    Array.isArray(client.tradeAffiliations) && client.tradeAffiliations.length > 0
+      ? client.tradeAffiliations
+          .map((x) => (typeof x === 'string' ? x : x?.label || x?.name || ''))
+          .filter(Boolean)
+          .join(', ')
+      : client.tradeAffiliation;
+
   const clientBlock = renderRows([
     ['Client Name', client.fullName],
     ['Company', client.company],
-    ['Trade Affiliation', client.tradeAffiliation],
+    ['Trade Affiliation', tradeAffiliationText],
     ['Role', client.role],
     ['Email', client.email],
     ['Mobile #', client.mobile],

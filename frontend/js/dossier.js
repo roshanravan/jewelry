@@ -7,6 +7,10 @@
 import { CONCIERGE_CONFIG } from '../config.js';
 import { MODE_META, getWaHeader } from './state.js';
 import { evaluateItemInsights } from './insights.js';
+import {
+  extractTradeAffiliationLabels,
+  normalizeTradeAffiliationsList,
+} from './trade-affiliations.js';
 
 export const APPRAISAL_DELIVERY_LABELS = {
   insurance_direct_quote: 'Insurance Company (Primary Track)',
@@ -290,6 +294,16 @@ export function buildDossierPayload(state, data) {
   }));
   const referenceDocsCount = attachments.filter((a) => a.documentRole === 'reference_document').length;
 
+  const legacyTradeAff = resolveOtherValue(
+    state.client.tradeAffiliation,
+    state.otherValues?.['client.tradeAffiliation']
+  );
+  const normalizedTradeAffs = normalizeTradeAffiliationsList(
+    state.client.tradeAffiliations,
+    legacyTradeAff
+  );
+  const tradeAffiliationLabels = extractTradeAffiliationLabels(normalizedTradeAffs);
+
   return {
     schema: 'rayan.concierge.case_dossier.v1',
     meta: {
@@ -314,7 +328,12 @@ export function buildDossierPayload(state, data) {
       ...state.client,
       fullName: getDisplayClientName(state),
       role: resolveOtherValue(state.client.role, state.otherValues?.['client.role']),
-      tradeAffiliation: resolveOtherValue(state.client.tradeAffiliation, state.otherValues?.['client.tradeAffiliation']),
+      tradeAffiliation: tradeAffiliationLabels.join(', '),
+      tradeAffiliations: tradeAffiliationLabels,
+      tradeAffiliationEntries: normalizedTradeAffs.map((e) => ({
+        label: e.label,
+        source: e.source,
+      })),
       preferredChannel: resolveOtherValue(state.client.preferredChannel, state.otherValues?.['client.preferredChannel']),
     },
     appraisal: isAppraisal

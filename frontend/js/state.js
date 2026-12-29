@@ -3,6 +3,11 @@
  * and privacy-safe sessionStorage draft persistence.
  */
 
+import {
+  formatTradeAffiliationsString,
+  normalizeTradeAffiliationsList,
+} from './trade-affiliations.js';
+
 const DRAFT_STORAGE_KEY = 'rg_concierge_draft_v1';
 
 export const MODE_META = {
@@ -185,6 +190,7 @@ export function createInitialState(mode = null) {
       role: mode === 'estate' ? 'Family Member' : '',
       company: '',
       tradeAffiliation: '',
+      tradeAffiliations: [],
       email: '',
       mobile: '',
       secondaryPhone: '',
@@ -270,6 +276,15 @@ export function loadDraft() {
     }
     if (!parsed.otherValues || typeof parsed.otherValues !== 'object') {
       parsed.otherValues = {};
+    }
+    if (parsed.client && typeof parsed.client === 'object') {
+      const legacyAff =
+        parsed.client.tradeAffiliation === 'Other' && parsed.otherValues?.['client.tradeAffiliation']
+          ? parsed.otherValues['client.tradeAffiliation']
+          : parsed.client.tradeAffiliation || '';
+      const normalizedAffs = normalizeTradeAffiliationsList(parsed.client.tradeAffiliations, legacyAff);
+      parsed.client.tradeAffiliations = normalizedAffs;
+      parsed.client.tradeAffiliation = formatTradeAffiliationsString(normalizedAffs);
     }
     if (!parsed.appraisal || typeof parsed.appraisal !== 'object') {
       parsed.appraisal = {

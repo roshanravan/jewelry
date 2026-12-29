@@ -34,6 +34,13 @@ import { applyLabOcrToItem } from './ocr-mapper.js';
 import { createHallmarkDecoder } from './helpers.js';
 import { createAiDesk } from './ai-desk.js';
 import { initTurnstile, initWebAnalytics, getTurnstileToken, warmTurnstileToken, isTurnstileErrorResponse } from './turnstile.js';
+import {
+  addCustomTradeAffiliation,
+  filterSeededAffiliations,
+  formatTradeAffiliationsString,
+  removeTradeAffiliation,
+  toggleTradeAffiliation,
+} from './trade-affiliations.js';
 
 const THEME_STORAGE_KEY = 'rg_concierge_theme';
 
@@ -42,6 +49,8 @@ let STATE = createInitialState(null);
 let DECODER = null;
 let AI_DESK = null;
 let OCR_ENABLED = false;
+let AFF_MENU_OPEN = false;
+let AFF_QUERY = '';
 
 /* ---------- DOM References ---------- */
 const els = {
@@ -312,6 +321,8 @@ function renderWorkspace() {
   renderStepRail();
   els.intakeMount.innerHTML = renderActiveStep(STATE, DATA, {
     ocrEnabled: OCR_ENABLED && CONCIERGE_CONFIG.FEATURES.enableLabOcr,
+    affMenuOpen: AFF_MENU_OPEN,
+    affQuery: AFF_QUERY,
   });
   bindIntakeEvents();
   refreshLiveDossier();
@@ -435,6 +446,116 @@ function bindIntakeEvents() {
       renderWorkspace();
       showToast(`Added Piece #${STATE.items.length} to your Case Dossier.`);
     });
+  });
+
+  // Searchable Multi-Select Trade Affiliations + Inline "+ Add unlisted affiliation"
+  const syncAffiliations = (nextList) => {
+    STATE.client.tradeAffiliations = nextList;
+    STATE.client.tradeAffiliation = formatTradeAffiliationsString(nextList);
+    if (CONCIERGE_CONFIG.FEATURES.enableDraftAutosave) saveDraft(STATE);
+  };
+
+  const commitCustomAffiliation = (rawText) => {
+    const res = addCustomTradeAffiliation(STATE.client.tradeAffiliations, rawText);
+    if (!res.added) {
+      if (res.reason === 'duplicate' && res.entry) {
+        showToast(`Already selected: ${res.entry.label}`);
+      } else {
+        showToast('Enter an affiliation or organization name first.');
+      }
+      return;
+    }
+    syncAffiliations(res.list);
+    AFF_QUERY = '';
+    renderWorkspace();
+    showToast(
+      res.reason === 'matched_seed'
+        ? `Selected ${res.entry.label}`
+        : `Added custom affiliation: ${res.entry.label}`
+    );
+  };
+
+  const affSearchEl = root.querySelector('[data-aff-search]');
+  if (affSearchEl) {
+    affSearchEl.addEventListener('focus', () => {
+      if (!AFF_MENU_OPEN) {
+        AFF_MENU_OPEN = true;
+        const menu = root.querySelector('.affiliation-menu');
+        if (menu) menu.hidden = false;
+        const toggleBtn = root.querySelector('[data-aff-toggle-menu]');
+        if (toggleBtn) toggleBtn.textContent = 'Close ▴';
+      }
+    });
+    affSearchEl.addEventListener('input', (e) => {
+      AFF_QUERY = e.target.value;
+      AFF_MENU_OPEN = true;
+      const pos = e.target.selectionStart;
+      renderWorkspace();
+      const nextSearch = els.intakeMount.querySelector('[data-aff-search]');
+      if (nextSearch) {
+        nextSearch.focus();
+        if (typeof pos === 'number') nextSearch.setSelectionRange(pos, pos);
+      }
+    });
+    affSearchEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        AFF_MENU_OPEN = false;
+        renderWorkspace();
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = AFF_QUERY.trim();
+        if (!q) return;
+        const matches = filterSeededAffiliations(q);
+        if (matches.length === 1) {
+          syncAffiliations(toggleTradeAffiliation(STATE.client.tradeAffiliations, matches[0].id));
+          AFF_QUERY = '';
+          renderWorkspace();
+        } else if (matches.length === 0) {
+          commitCustomAffiliation(q);
+        } else {
+          // Exact match check or custom add
+          commitCustomAffiliation(q);
+        }
+      }
+    });
+  }
+
+  root.querySelector('[data-aff-toggle-menu]')?.addEventListener('click', () => {
+    AFF_MENU_OPEN = !AFF_MENU_OPEN;
+    renderWorkspace();
+  });
+
+  root.querySelectorAll('[data-aff-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      syncAffiliations(toggleTradeAffiliation(STATE.client.tradeAffiliations, btn.dataset.affToggle));
+      AFF_MENU_OPEN = true;
+      renderWorkspace();
+    });
+  });
+
+  root.querySelectorAll('[data-aff-remove]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      syncAffiliations(removeTradeAffiliation(STATE.client.tradeAffiliations, btn.dataset.affRemove));
+      renderWorkspace();
+    });
+  });
+
+  root.querySelector('[data-aff-add-from-query]')?.addEventListener('click', () => {
+    commitCustomAffiliation(AFF_QUERY);
+  });
+
+  const affCustomInput = root.querySelector('[data-aff-custom-input]');
+  root.querySelector('[data-aff-add-custom]')?.addEventListener('click', () => {
+    const val = affCustomInput?.value?.trim() || AFF_QUERY.trim();
+    commitCustomAffiliation(val);
+  });
+  affCustomInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      commitCustomAffiliation(affCustomInput.value);
+    }
   });
 
   // Hallmark & Metal Stamp Decoder trigger
@@ -860,6 +981,8 @@ function openMode(mode, { pushHistory = true } = {}) {
     renderLanding();
     return;
   }
+  AFF_MENU_OPEN = false;
+  AFF_QUERY = '';
   // Reuse saved draft if it matches the requested mode
   const draft = loadDraft();
   if (draft && draft.mode === mode && !draft.submitted) {
@@ -1019,6 +1142,8 @@ async function init() {
   // Clear private session button
   els.btnClearSession.addEventListener('click', () => {
     clearDraft();
+    AFF_MENU_OPEN = false;
+    AFF_QUERY = '';
     if (AI_DESK?.clearSession) AI_DESK.clearSession();
     showToast('Private session draft cleared.');
     if (STATE.mode) {
@@ -1043,6 +1168,17 @@ async function init() {
   els.btnToggleMobileDossier.addEventListener('click', () => {
     const isOpen = els.dossierColumn.classList.toggle('is-mobile-open');
     els.btnToggleMobileDossier.textContent = isOpen ? 'Hide Dossier' : 'View Dossier';
+  });
+
+  // Close Trade Affiliation dropdown popover when clicking outside
+  document.addEventListener('click', (e) => {
+    if (AFF_MENU_OPEN && !e.target.closest('[data-aff-picker]')) {
+      AFF_MENU_OPEN = false;
+      const menu = els.intakeMount?.querySelector('.affiliation-menu');
+      if (menu) menu.hidden = true;
+      const toggleBtn = els.intakeMount?.querySelector('[data-aff-toggle-menu]');
+      if (toggleBtn) toggleBtn.textContent = 'Browse (20) ▾';
+    }
   });
 
   // Browser back/forward routing
