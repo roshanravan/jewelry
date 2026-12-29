@@ -547,15 +547,17 @@ async function handleWebSubmit(btnEl) {
 
   const endpoint = (CONCIERGE_CONFIG.WORKER_ENDPOINT || '').replace(/\/+$/, '');
   if (!endpoint || endpoint.includes('{{')) {
+    STATE.submitAttemptedFailed = true;
     STATE.submissionWarning =
-      'Direct email relay is not configured yet. Use one of the instant handoff buttons below so your Case Dossier reaches Rayan Gems immediately.';
+      'Direct email relay is not configured yet. Use one of the zero-loss handoff buttons below so your Case Dossier reaches Rayan Gems immediately.';
     renderWorkspace();
     return;
   }
 
   const originalText = btnEl.textContent;
   btnEl.disabled = true;
-  btnEl.textContent = 'Transmitting Dossier…';
+  btnEl.textContent = 'Sending via Email…';
+  STATE.submitAttemptedFailed = false;
   STATE.submissionWarning = '';
 
   try {
@@ -605,13 +607,16 @@ async function handleWebSubmit(btnEl) {
 
     STATE.submitted = true;
     STATE.submissionMethod = 'web';
+    STATE.submitAttemptedFailed = false;
+    STATE.submissionWarning = '';
     clearDraft();
     renderWorkspace();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     showToast(`Case ${STATE.caseId} transmitted privately to Rayan Gems Inc.`);
   } catch (err) {
+    STATE.submitAttemptedFailed = true;
     STATE.submissionWarning =
-      `We could not reach the secure relay right now (${err?.message || 'network unavailable'}). Your dossier is completely intact—send it instantly via WhatsApp, Email, or Copy Dossier below.`;
+      `We could not complete direct email relay (${err?.message || 'network or anti-bot verification unavailable'}). Your dossier is completely intact—use Compact Email (mailto:), WhatsApp, Copy Formatted Dossier, or Print / Save PDF below.`;
     renderWorkspace();
   } finally {
     btnEl.disabled = false;

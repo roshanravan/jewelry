@@ -545,12 +545,25 @@ export function buildWhatsAppUrl(state, data) {
   return `https://wa.me/${number}?text=${encodeURIComponent(safeText)}`;
 }
 
+export const MAX_MAILTO_BODY_CHARS = 1750;
+
 export function buildMailtoUrl(state, data) {
   const to = CONCIERGE_CONFIG.BUSINESS_EMAIL || '';
   const meta = MODE_META[state.mode] || { title: 'Jewelry Concierge Inquiry' };
   const subject = `${getWaHeader(state)} ${meta.title}`;
-  const body = formatDossierText(state, data, { forWhatsApp: false });
-  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const fullBody = formatDossierText(state, data, { forWhatsApp: false });
+
+  // Keep mailto: body strictly compact (< 1,800 chars) for cross-browser / desktop mail client safety
+  let compactBody = fullBody;
+  if (compactBody.length > MAX_MAILTO_BODY_CHARS) {
+    const suffix = '\n…[Compact summary — paste full dossier via Copy Formatted Dossier]';
+    const budget = Math.max(200, MAX_MAILTO_BODY_CHARS - suffix.length);
+    const sliced = compactBody.slice(0, budget);
+    const lastNl = sliced.lastIndexOf('\n');
+    compactBody = `${(lastNl > budget * 0.6 ? sliced.slice(0, lastNl) : sliced).trimEnd()}${suffix}`;
+  }
+
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(compactBody)}`;
 }
 
 /**

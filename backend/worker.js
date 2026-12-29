@@ -27,6 +27,7 @@ import {
   getConciergeManifest,
 } from './lib/lab-scanner.js';
 import { getBundledSharedBrainCatalog } from './lib/shared-brain.js';
+import { resolveResendFromAddress } from './lib/resend-sender.js';
 
 const MAX_FILES = 5;
 const MAX_TOTAL_BYTES = 25 * 1024 * 1024; // 25 MB safely under Resend's 40 MB email limit
@@ -1554,7 +1555,7 @@ async function handleSubmit(request, env, origin, clientIp) {
   });
 
   const recipient = env.RECIPIENT_EMAIL || 'rayan.gems.inc@gmail.com';
-  const sender = env.SENDER_EMAIL || 'Rayan Gems Concierge <onboarding@resend.dev>';
+  const sender = resolveResendFromAddress(env);
 
   const resendPayload = {
     from: sender,
@@ -1626,6 +1627,7 @@ export default {
           workersAiBound,
           provider,
           submitEnabled: Boolean(env.RESEND_API_KEY),
+          resendFromConfigured: Boolean(resolveResendFromAddress(env)),
           turnstileRequired: Boolean(String(env.TURNSTILE_SECRET_KEY || '').trim()),
         },
         200,

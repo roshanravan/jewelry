@@ -19,7 +19,7 @@ binding = "AI"
 ALLOWED_ORIGIN = "https://roshanravan.omg.lol"
 ALLOW_LOCALHOST = "false"
 RECIPIENT_EMAIL = "rayan.gems.inc@gmail.com"
-SENDER_EMAIL = "Rayan Gems Concierge <onboarding@resend.dev>"
+RESEND_FROM_EMAIL = "Rayan Gems Concierge <concierge@roshanravan.omg.lol>"
 SHARED_BRAIN_BASE_URL = "https://roshanravan.omg.lol/jewelry/shared-gem-brain"
 SHARED_BRAIN_TTL_SEC = "600"
 AI_PROVIDER = "gemini"
@@ -29,6 +29,7 @@ OPENAI_MODEL = "gpt-4o-mini"
 # ==============================================================================
 # ENCRYPTED SECRETS (SET IN CLOUDFLARE DASHBOARD — NEVER COMMIT HERE):
 #   - RESEND_API_KEY         (required for /api/submit email + JSON/file relay)
+#   - RESEND_FROM_EMAIL      (optional secret override; defaults to verified roshanravan.omg.lol sender above)
 #   - GEMINI_API_KEY         (optional, used when AI_PROVIDER = "gemini" & Lab OCR)
 #   - OPENAI_API_KEY         (optional, used when AI_PROVIDER = "openai")
 #   - TURNSTILE_SECRET_KEY   (optional, enables server-side Turnstile verification)

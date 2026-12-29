@@ -782,14 +782,19 @@ function getOriginsForSelectedGem(item, data) {
   return found?.classicOrigins || [];
 }
 
-function renderDispatchPanel(state, { submitLabel = 'Submit Digital Case Dossier' } = {}) {
+function renderDispatchPanel(state, { submitLabel = 'Send via Email' } = {}) {
+  const primaryEmailLabel = /^send\s+via\s+email/i.test(submitLabel)
+    ? submitLabel
+    : `Send via Email · ${submitLabel.replace(/^Submit\s+/i, '')}`;
+  const showRelayErrorBanner = Boolean(state.submitAttemptedFailed && state.submissionWarning);
+
   return `
     <div class="dispatch-panel">
       <h3>Deliver Your Digital Case Dossier</h3>
       <p>
-        <strong>Direct Web Submit</strong> relays your structured dossier${
+        <strong>Send via Email</strong> dispatches your structured dossier${
           state.attachments.length ? ` and ${state.attachments.length} attachment(s)` : ''
-        } privately to Rayan Gems Inc. You may also dispatch directly via WhatsApp or copy the formatted text.
+        } privately to Rayan Gems Inc. via our encrypted relay. You may also dispatch via WhatsApp, copy the formatted dossier, or print/save PDF.
       </p>
 
       <!-- Honeypot field for spam protection (never visible to humans) -->
@@ -799,14 +804,14 @@ function renderDispatchPanel(state, { submitLabel = 'Submit Digital Case Dossier
       </div>
 
       <div class="dispatch-buttons">
-        <button type="button" class="btn btn-primary" data-action="submit-web" id="btnWebSubmit">
-          ${escapeHtml(submitLabel)}
+        <button type="button" class="btn btn-primary" data-action="submit-web" id="btnWebSubmit" title="${escapeHtml(primaryEmailLabel)}">
+          Send via Email
         </button>
         <button type="button" class="btn btn-wa" data-action="dispatch-wa">
           Send via WhatsApp
         </button>
         <button type="button" class="btn" data-action="copy-dossier">
-          Copy Dossier
+          Copy Formatted Dossier
         </button>
         <button type="button" class="btn" data-action="print-dossier">
           Print / Save PDF
@@ -814,14 +819,15 @@ function renderDispatchPanel(state, { submitLabel = 'Submit Digital Case Dossier
       </div>
 
       ${
-        state.submissionWarning
-          ? `<div class="fallback-box">
+        showRelayErrorBanner
+          ? `<div class="fallback-box" role="alert">
               <strong>Direct Relay Unavailable — Zero-Loss Handoff Ready</strong>
               <div>${escapeHtml(state.submissionWarning)}</div>
               <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.65rem;">
+                <button type="button" class="btn btn-outline-gold btn-sm" data-action="dispatch-mailto">Open Compact Email (mailto:)</button>
                 <button type="button" class="btn btn-wa btn-sm" data-action="dispatch-wa">Open Tagged WhatsApp</button>
-                <button type="button" class="btn btn-outline-gold btn-sm" data-action="dispatch-mailto">Open Pre-Filled Email</button>
                 <button type="button" class="btn btn-sm" data-action="copy-dossier">Copy Formatted Dossier</button>
+                <button type="button" class="btn btn-sm" data-action="print-dossier">Print / Save PDF</button>
               </div>
             </div>`
           : ''
@@ -844,7 +850,7 @@ function renderRetailBuyStep(stepId, state, data) {
   if (stepId === 'category') {
     return `
       <div class="seller-advisory-banner" role="region" aria-label="Advisory-First Private Acquisition">
-        <div class="seller-advisory-kicker">Private Buyer &amp; Sourcing Desk · Est. 2006 · 50 W 47th St, #1101 · DDC &amp; WFDB</div>
+        <div class="seller-advisory-kicker">Private Buyer &amp; Sourcing Desk · 50 W 47th St, #1101 · DDC &amp; WFDB</div>
         <h2 class="seller-advisory-title">Acquire With Advisory, <em>Not Marketplace Guesswork.</em></h2>
         <p class="seller-advisory-body">
           Rayan Gems Inc. sources directly inside the New York Diamond District and across vetted international sightholders,
@@ -1130,7 +1136,7 @@ function renderRetailSellStep(stepId, state, data, ocrEnabled = false) {
   if (stepId === 'submission') {
     return `
       <div class="seller-advisory-banner" role="region" aria-label="Advisory-First Selling Approach">
-        <div class="seller-advisory-kicker">Private Seller &amp; Estate Desk · Est. 2006 · DDC &amp; WFDB</div>
+        <div class="seller-advisory-kicker">Private Seller &amp; Estate Desk · DDC &amp; WFDB</div>
         <h2 class="seller-advisory-title">Sell With Advisory, <em>Not Guesswork.</em></h2>
         <p class="seller-advisory-body">
           ${
@@ -1435,7 +1441,7 @@ function renderTradeBuyAdvisoryStrip() {
   return `
     <div class="trade-advisory-strip" role="region" aria-label="47th Street Trade Sourcing Advisory">
       <div class="trade-advisory-head">
-        <span class="seller-advisory-kicker" style="margin-bottom:0;">47th St B2B Sourcing Desk · Est. 2006 · 50 West 47th Street, #1101 · DDC &amp; WFDB</span>
+        <span class="seller-advisory-kicker" style="margin-bottom:0;">47th St B2B Sourcing Desk · 50 West 47th Street, #1101 · DDC &amp; WFDB</span>
       </div>
       <p class="trade-advisory-copy">
         <strong>Vetted Diamond District Sourcing &amp; Confidential Matching:</strong> Direct access to vetted natural &amp; fancy colored

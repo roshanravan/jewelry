@@ -176,6 +176,7 @@ export function createInitialState(mode = null) {
     activeItemIndex: 0,
     submitted: false,
     submissionMethod: null,
+    submitAttemptedFailed: false,
     submissionWarning: '',
     client: {
       firstName: '',
@@ -241,6 +242,8 @@ export function saveDraft(state) {
     const serializable = {
       ...state,
       attachments: [], // Never persist binary files in storage
+      submitAttemptedFailed: false, // Never show stale error banners before a failed submit
+      submissionWarning: '',
     };
     sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(serializable));
   } catch {
@@ -255,6 +258,8 @@ export function loadDraft() {
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.mode || !MODE_META[parsed.mode]) return null;
     parsed.attachments = [];
+    parsed.submitAttemptedFailed = false;
+    parsed.submissionWarning = '';
     if (!Array.isArray(parsed.items) || parsed.items.length === 0) {
       parsed.items = [createEmptyItem(1)];
     } else {
